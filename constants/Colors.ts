@@ -8,6 +8,8 @@ export default {
     tint: tintColorLight,
     tabIconDefault: '#ccc',
     tabIconSelected: tintColorLight,
+    // 🚨 Aquí agregas el nuevo color
+    verde: '#4CAF50',
   },
   dark: {
     text: '#fff',
@@ -15,5 +17,7 @@ export default {
     tint: tintColorDark,
     tabIconDefault: '#ccc',
     tabIconSelected: tintColorDark,
+    // 🚨 Y también aquí, para que funcione en ambos temas
+    verde: '#0b9112ff', // Un tono de verde un poco más claro para el tema oscuro
   },
 };
