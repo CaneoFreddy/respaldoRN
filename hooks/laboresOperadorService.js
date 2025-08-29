@@ -1,7 +1,7 @@
 // services/LaboresService.js
 class LaboresOperadorService {
   constructor() {
-    this.baseUrl = 'http://192.168.5.212:8088/rdt/labores';
+    this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
   }
 
   async getLaboresPorUsuario(id_usuario) {

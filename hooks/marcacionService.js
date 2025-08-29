@@ -9,8 +9,8 @@ class MarcacionesService {
    * Por favor, asegúrate de que esta URL sea accesible desde el emulador o dispositivo físico.
    */
   constructor() {
-    // this.baseUrl = 'http://192.168.5.212:8088/rdt';
-       this.baseUrl = 'http://192.168.5.212:8088/rdt';
+    // this.baseUrl = 'http://186.103.213.115:50940/rdt';
+       this.baseUrl = 'http://186.103.213.115:50940/rdt';
   }
 //192.168.0.5
   /**
@@ -53,7 +53,7 @@ class MarcacionesService {
     try {
       const url = `${this.baseUrl}/marcacion/get_marcaciones_admin`;
       const response = await fetch(url, {
-        method: 'GET',
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         }

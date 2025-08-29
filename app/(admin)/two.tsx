@@ -84,6 +84,9 @@ export default function PersonasScreen() {
   // Hook de usuarios
   const { results: usuarioResults, isLoading: loadingUsuarios, handleInput } = useUsuarios();
 
+  // NUEVO: Estado para el buscador de personas en el modal principal
+  const [busquedaPersona, setBusquedaPersona] = useState<string>('');
+
   // Cargar labores desde API
   useEffect(() => {
     cargarLabores();
@@ -187,6 +190,8 @@ export default function PersonasScreen() {
   const abrirModal = async (labor: LaborItem) => {
     setLaborSeleccionada(labor);
     setModalVisible(true);
+    // Limpiar búsqueda al abrir modal
+    setBusquedaPersona('');
   };
 
   const cerrarModal = () => {
@@ -334,13 +339,31 @@ export default function PersonasScreen() {
   const getEntradas = (): RegistroItem[] => {
     if (!laborSeleccionada) return [];
     const clave = obtenerClaveLabor(laborSeleccionada);
-    return registrosPorLabor[clave]?.filter(r => r.entrada) || [];
+    const registros = registrosPorLabor[clave]?.filter(r => r.entrada) || [];
+    
+    // NUEVO: Filtrar por nombre si hay búsqueda
+    if (busquedaPersona.trim()) {
+      return registros.filter(registro => 
+        registro.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
+      );
+    }
+    
+    return registros;
   };
 
   const getSalidas = (): RegistroItem[] => {
     if (!laborSeleccionada) return [];
     const clave = obtenerClaveLabor(laborSeleccionada);
-    return registrosPorLabor[clave]?.filter(r => r.salida) || [];
+    const registros = registrosPorLabor[clave]?.filter(r => r.salida) || [];
+    
+    // NUEVO: Filtrar por nombre si hay búsqueda
+    if (busquedaPersona.trim()) {
+      return registros.filter(registro => 
+        registro.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
+      );
+    }
+    
+    return registros;
   };
 
   const iniciarEdicion = (registro: RegistroItem, tipo: 'entrada' | 'salida', index: number) => {
@@ -510,8 +533,8 @@ const guardarHoraRegistro = async (registro: RegistroItem, tipo: 'entrada' | 'sa
   const renderLaborCard = ({ item }: { item: LaborItem }) => (
     <TouchableOpacity style={styles.card} onPress={() => abrirModal(item)} activeOpacity={0.7}>
       <Text style={styles.title}>{item.labor}</Text>
-      <Text style={styles.subtitle}>ID Labor: {item.id_labor}</Text>
-      <Text style={styles.subtitle}>ID Labor CC: {item.id_labor_cc}</Text>
+      {/* <Text style={styles.subtitle}>ID Labor: {item.id_labor}</Text> */}
+      {/* <Text style={styles.subtitle}>ID Labor CC: {item.id_labor_cc}</Text> */}
       {item.nombre_cc && (
         <Text style={styles.centerInfo}>
           <Text style={styles.bold}>Centro costo:</Text> {item.nombre_cc}
@@ -778,7 +801,7 @@ const guardarHoraRegistro = async (registro: RegistroItem, tipo: 'entrada' | 'sa
               </Text>
               <Text style={styles.infoText}>
                 <Text style={styles.infoLabel}>Centro de Costo: </Text>
-                {laborSeleccionada?.cod_cc}
+                {laborSeleccionada?.nombre_cc}
               </Text>
             </View>
 
@@ -886,6 +909,25 @@ return (
                 Fecha: {formatFecha(fechaSeleccionada)}
               </Text>
             </TouchableOpacity>
+
+            {/* NUEVO: Buscador de personas */}
+            <View style={styles.buscadorPersonaContainer}>
+              <TextInput
+                style={styles.buscadorPersonaInput}
+                placeholder="Buscar por nombre de persona..."
+                value={busquedaPersona}
+                onChangeText={setBusquedaPersona}
+                placeholderTextColor="#999"
+              />
+              {busquedaPersona.length > 0 && (
+                <TouchableOpacity
+                  style={styles.limpiarBusquedaButton}
+                  onPress={() => setBusquedaPersona('')}
+                >
+                  <Text style={styles.limpiarBusquedaText}>✕</Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
             <View style={styles.tabContainer}>
               {/* Tabs */}
@@ -1362,5 +1404,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#fff',
+  },
+
+  // NUEVOS ESTILOS PARA EL BUSCADOR DE PERSONAS
+  buscadorPersonaContainer: {
+    backgroundColor: '#fff',
+    marginHorizontal: 15,
+    marginTop: 10,  // AÑADIDO: espacio superior
+    marginBottom: 15,
+    borderRadius: 8,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  buscadorPersonaInput: {
+    flex: 1,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#333',
+  },
+  limpiarBusquedaButton: {
+    padding: 10,
+    marginRight: 5,
+  },
+  limpiarBusquedaText: {
+    color: '#666',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
