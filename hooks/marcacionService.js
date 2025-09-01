@@ -53,7 +53,7 @@ class MarcacionesService {
     try {
       const url = `${this.baseUrl}/marcacion/get_marcaciones_admin`;
       const response = await fetch(url, {
-        method: 'POST',
+        method: 'GET',
         headers: {
           'Content-Type': 'application/json',
         }
