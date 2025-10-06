@@ -2,16 +2,38 @@
 import { Tabs } from 'expo-router';
 import { TabBarIcon } from '@/components/TabBarIcon';
 import React from 'react';
+import { Alert, TouchableOpacity } from 'react-native';
+import { useAuth } from '@/hooks/useAuth';
+import { router } from 'expo-router';
 
 export default function AdminLayout() {
+  const { logout } = useAuth();
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Cerrar sesión',
+      '¿Estás seguro de que deseas cerrar sesión?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Sí, cerrar sesión',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+            router.replace('/login');
+          },
+        },
+      ],
+      { cancelable: false }
+    );
+  };
+
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: '#007c53ff',
         tabBarInactiveTintColor: '#A2A2A2',
-        tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-        },
+        tabBarStyle: { backgroundColor: '#FFFFFF' },
       }}
     >
       <Tabs.Screen
@@ -28,12 +50,16 @@ export default function AdminLayout() {
           tabBarIcon: ({ color }) => <TabBarIcon name="calendar" color={color} />,
         }}
       />
-      {/* El nombre del archivo es ahora "logout" */}
       <Tabs.Screen
-        name="log-out" 
+        name="log-out"
         options={{
           title: 'Salir',
           tabBarIcon: ({ color }) => <TabBarIcon name="sign-out" color={color} />,
+          tabBarButton: ({ children, style }) => (
+            <TouchableOpacity style={style} onPress={handleLogout}>
+              {children}
+            </TouchableOpacity>
+          ),
         }}
       />
     </Tabs>

@@ -1,37 +1,3 @@
-// import { StyleSheet } from 'react-native';
-
-// import EditScreenInfo from '@/components/EditScreenInfo';
-// import { Text, View } from '@/components/Themed';
-
-// export default function TabOneScreen() {
-//   return (
-//     <View style={styles.container}>
-//       <Text style={styles.title}>Tab One</Text>
-//       <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-//       <EditScreenInfo path="app/(tabs)/index.tsx" />
-//     </View>
-//   );
-// }
-
-// const styles = StyleSheet.create({
-//   container: {
-//     flex: 1,
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//   },
-//   title: {
-//     fontSize: 20,
-//     fontWeight: 'bold',
-//   },
-//   separator: {
-//     marginVertical: 30,
-//     height: 1,
-//     width: '80%',
-//   },
-// });
-
-// screens/UserSearchScreen.tsx
-// screens/UserSearchScreen.tsx
 import React, { useState } from "react";
 import {
   View,
@@ -66,6 +32,7 @@ export default function UserSearchScreen() {
 
   const [selectedItem, setSelectedItem] = useState<Usuario | null>(null);
   const [searchText, setSearchText] = useState("");
+  const [showNfcModal, setShowNfcModal] = useState(false);
 
   const abrirModal = (item: Usuario) => {
     setSelectedItem(item);
@@ -73,6 +40,20 @@ export default function UserSearchScreen() {
 
   const cerrarModal = () => {
     setSelectedItem(null);
+  };
+
+  const abrirModalNfc = () => {
+    setShowNfcModal(true);
+  };
+
+  const cerrarModalNfc = () => {
+    setShowNfcModal(false);
+  };
+
+  const vincularPulsera = () => {
+    // Aquí irá la lógica para vincular la pulsera
+    console.log("Vinculando pulsera");
+    cerrarModalNfc();
   };
 
   const renderUserItem: ListRenderItem<Usuario> = ({ item }) => (
@@ -189,6 +170,49 @@ export default function UserSearchScreen() {
 
       {/* Modal */}
       {renderModal()}
+
+      {/* Botón flotante NFC */}
+      <TouchableOpacity style={styles.nfcButton} onPress={abrirModalNfc}>
+        <View style={styles.nfcIconContainer}>
+          <View style={styles.nfcWave1} />
+          <View style={styles.nfcWave2} />
+          <View style={styles.nfcWave3} />
+          <View style={styles.nfcCenter} />
+        </View>
+      </TouchableOpacity>
+
+      {/* Modal NFC */}
+      {showNfcModal && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.nfcModalContent}>
+            <Text style={styles.nfcModalTitle}>Vincular Pulsera</Text>
+
+            <View style={styles.nfcInfoContainer}>
+              <Text style={styles.nfcInfoText}>
+                <Text style={styles.nfcInfoLabel}>ID Pulsera: </Text>
+              </Text>
+            </View>
+
+            <View style={styles.nfcButtonsContainer}>
+              <TouchableOpacity
+                style={styles.nfcCancelButton}
+                onPress={cerrarModalNfc}
+              >
+                <Text style={styles.nfcCancelButtonText}>Cerrar</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.nfcVincularButton}
+                onPress={vincularPulsera}
+              >
+                <Text style={styles.nfcVincularButtonText}>
+                  Vincular Pulsera
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -327,6 +351,121 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   closeButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  // Botón flotante NFC
+  nfcButton: {
+    position: "absolute",
+    bottom: 30,
+    right: 30,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "#007c53ff",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 8,
+  },
+  nfcIconContainer: {
+    width: 35,
+    height: 35,
+    justifyContent: "center",
+    alignItems: "center",
+    position: "relative",
+  },
+  nfcCenter: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#fff",
+    position: "absolute",
+  },
+  nfcWave1: {
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    borderWidth: 2,
+    borderColor: "#fff",
+    position: "absolute",
+  },
+  nfcWave2: {
+    width: 23,
+    height: 23,
+    borderRadius: 11.5,
+    borderWidth: 2,
+    borderColor: "#fff",
+    position: "absolute",
+  },
+  nfcWave3: {
+    width: 31,
+    height: 31,
+    borderRadius: 15.5,
+    borderWidth: 2,
+    borderColor: "#fff",
+    position: "absolute",
+  },
+  // Modal NFC
+  nfcModalContent: {
+    backgroundColor: "#fff",
+    margin: 20,
+    padding: 25,
+    borderRadius: 15,
+    width: "85%",
+  },
+  nfcModalTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#333",
+    marginBottom: 20,
+    textAlign: "center",
+  },
+  nfcInfoContainer: {
+    marginBottom: 20,
+    paddingVertical: 10,
+  },
+  nfcInfoText: {
+    fontSize: 16,
+    color: "#333",
+  },
+  nfcInfoLabel: {
+    fontWeight: "bold",
+  },
+  nfcButtonsContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  nfcCancelButton: {
+    flex: 1,
+    backgroundColor: "#f5f5f5",
+    padding: 15,
+    borderRadius: 8,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#ddd",
+  },
+  nfcCancelButtonText: {
+    color: "#333",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  nfcVincularButton: {
+    flex: 1,
+    backgroundColor: "#007c53ff",
+    padding: 15,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  nfcVincularButtonText: {
     color: "#fff",
     fontSize: 16,
     fontWeight: "bold",

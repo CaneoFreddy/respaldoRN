@@ -110,7 +110,39 @@ class MarcacionesService {
       };
     }
   }
+    async getMarcacionesLaboresAdminWithDateFilter(fecha = null) {
+    try {
+      let url = `${this.baseUrl}/marcacion/get_marcaciones_admin_with_date_filter`;
+      
+      // Si se proporciona fecha, agregarla como query parameter
+      if (fecha) {
+        url += `?fecha=${encodeURIComponent(fecha)}`;
+      }
 
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Error HTTP: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return {
+        success: true,
+        data: data
+      };
+    } catch (error) {
+      console.error('Error en getMarcacionesLaboresAdminWithDateFilter:', error);
+      return {
+        success: false,
+        message: error.message || 'Error al obtener marcaciones de administrador con filtro de fecha.'
+      };
+    }
+  }
   /**
    * Añade una marcación como administrador.
    * @param {object} data - Los datos de la marcación a añadir.
@@ -181,6 +213,8 @@ class MarcacionesService {
       };
     }
   }
+
+  
 
   /**
    * Actualiza el horario de una marcación.

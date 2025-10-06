@@ -2,22 +2,34 @@
 import { useEffect } from 'react';
 import { router } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Alert } from 'react-native';
 
 export default function LogoutScreen() {
   const { logout } = useAuth();
 
   useEffect(() => {
-    const performLogout = async () => {
-      // Cierra la sesión del usuario
-      await logout();
-      // Redirige al usuario a la pantalla de login
-      router.replace('/login');
-    };
-    performLogout();
+    Alert.alert(
+      'Cerrar sesión',
+      '¿Estás seguro de que deseas cerrar sesión?',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
+          // No hacemos nada si cancela
+        },
+        {
+          text: 'Sí, cerrar sesión',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+            router.replace('/login');
+          },
+        },
+      ],
+      { cancelable: false }
+    );
   }, [logout]);
 
-  // Muestra una pantalla de carga mientras se procesa el logout
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
       <ActivityIndicator size="large" />
