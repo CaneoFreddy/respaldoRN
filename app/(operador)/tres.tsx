@@ -14,8 +14,8 @@ import {
   Dimensions,
   Platform,
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import NfcManager, { NfcTech, Ndef } from 'react-native-nfc-manager';
 import LaboresOperadorService from '../../hooks/laboresOperadorService';
 import MarcacionesService from '../../hooks/marcacionService';
 import AuthService from '../../hooks/AuthService';
@@ -36,6 +36,9 @@ interface RegistroItem {
   role: string;
   entrada: string | null;
   salida: string | null;
+  person_id?: number;
+  entra?: number;
+  sale?: number;
 }
 
 const LaboresScreen = () => {
@@ -43,6 +46,7 @@ const LaboresScreen = () => {
   const [laboresFiltradas, setLaboresFiltradas] = useState<Labor[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
+  const [userId, setUserId] = useState<number | null>(null);
 
   // Estados del modal de labor
   const [modalVisible, setModalVisible] = useState(false);
@@ -60,15 +64,41 @@ const LaboresScreen = () => {
   const [busquedaPersona, setBusquedaPersona] = useState<string>('');
 
   // Nuevo estado para mapeo de centros de costo
-  const [mapaoCentrosCosto, setMapaCentrosCosto] = useState<{[key: string]: string}>({});
+  const [mapaCentrosCosto, setMapaCentrosCosto] = useState<{[key: string]: string}>({});
+
+  // Estados para NFC
+  const [isReadingNfc, setIsReadingNfc] = useState(false);
+  const [tipoMarcacion, setTipoMarcacion] = useState<'entrada' | 'salida' | null>(null);
+
+  // Inicializar NFC Manager
+  useEffect(() => {
+    const initNfc = async () => {
+      try {
+        const supported = await NfcManager.isSupported();
+        if (supported) {
+          await NfcManager.start();
+          console.log("NFC Manager inicializado correctamente");
+        } else {
+          console.log("NFC no está soportado en este dispositivo");
+        }
+      } catch (error) {
+        console.warn("Error inicializando NFC:", error);
+      }
+    };
+
+    initNfc();
+
+    return () => {
+      NfcManager.cancelTechnologyRequest().catch(() => {});
+    };
+  }, []);
 
   useEffect(() => {
     const init = async () => {
       const userData = await AuthService.getUserData();
       if (userData?.id_usuario) {
-        // Primero cargar el mapeo de centros de costo
+        setUserId(userData.id_usuario);
         await cargarMapaCentrosCosto();
-        // Luego cargar las labores
         cargarLabores(userData.id_usuario);
       } else {
         Alert.alert('Error', 'No se encontró usuario autenticado');
@@ -77,14 +107,12 @@ const LaboresScreen = () => {
     init();
   }, []);
 
-  // Cargar marcaciones cuando cambia la fecha
   useEffect(() => {
     if (fechaSeleccionada && laborSeleccionada) {
       cargarMarcacionesBackend(fechaSeleccionada);
     }
   }, [fechaSeleccionada, laborSeleccionada]);
 
-  // Nueva función para cargar el mapeo de centros de costo
   const cargarMapaCentrosCosto = async () => {
     try {
       const result = await MarcacionesService.getMarcacionesLaboresAdmin();
@@ -112,14 +140,10 @@ const LaboresScreen = () => {
       const result = await LaboresOperadorService.getLaboresPorUsuario(id_usuario);
 
       if (result.success && Array.isArray(result.labores)) {
-        // Enriquecer las labores con el nombre_cc del mapa
-        const laboresEnriquecidas = result.labores.map((labor: Labor) => ({
-          ...labor,
-          nombre_cc: labor.cod_cc ? mapaoCentrosCosto[labor.cod_cc] || labor.nombre_cc : labor.nombre_cc
-        }));
-
-        setLabores(laboresEnriquecidas);
-        setLaboresFiltradas(laboresEnriquecidas);
+        console.log('✅ Labores recibidas:', result.labores);
+        
+        setLabores(result.labores);
+        setLaboresFiltradas(result.labores);
       } else {
         console.error('Error al cargar labores:', result.message);
         Alert.alert('Error', 'No se pudieron cargar las labores');
@@ -142,15 +166,14 @@ const LaboresScreen = () => {
       if (result.success) {
         const marcaciones = result.data?.marcaciones || [];
 
-        // Filtrar marcaciones por fecha y labor seleccionada
         const marcacionesFiltradas = marcaciones.filter((m: any) => {
           const fechaBD = m.fecha_marcacion?.substring(0, 10);
           const laborCoincide = laborSeleccionada && 
             (m.id_labor === laborSeleccionada.id_labor || m.labor === laborSeleccionada.labor);
-          return fechaBD === fechaFiltrada && laborCoincide;
+          const ccCoincide = laborSeleccionada && m.cod_cc === laborSeleccionada.cod_cc;
+          return fechaBD === fechaFiltrada && laborCoincide && ccCoincide;
         });
 
-        // Agrupar marcaciones por labor
         const nuevoRegistrosPorLabor: {[key: string]: RegistroItem[]} = {};
         marcacionesFiltradas.forEach((m: any) => {
           const clave = `${m.cod_cc}|${m.labor}`;
@@ -161,6 +184,9 @@ const LaboresScreen = () => {
             role: m.labor,
             entrada: m.entra ? formatHora(m.hora_entrada) : null,
             salida: m.sale ? formatHora(m.hora_salida) : null,
+            person_id: m.person_id,
+            entra: m.entra,
+            sale: m.sale,
           });
         });
         setRegistrosPorLabor(nuevoRegistrosPorLabor);
@@ -190,12 +216,17 @@ const LaboresScreen = () => {
 
   const formatHora = (datetime: string | null): string => {
     if (!datetime) return '';
-    // Si ya está en formato HH:mm, devolverlo directamente
     if (datetime.match(/^\d{2}:\d{2}$/)) return datetime;
     
     const fecha = new Date(datetime.includes('T') ? datetime : `1970-01-01T${datetime}`);
     const horas = String(fecha.getHours()).padStart(2, '0');
     const minutos = String(fecha.getMinutes()).padStart(2, '0');
+    return `${horas}:${minutos}`;
+  };
+
+  const formatTime = (date: Date): string => {
+    const horas = String(date.getHours()).padStart(2, '0');
+    const minutos = String(date.getMinutes()).padStart(2, '0');
     return `${horas}:${minutos}`;
   };
 
@@ -209,7 +240,6 @@ const LaboresScreen = () => {
   const abrirModal = async (labor: Labor) => {
     setLaborSeleccionada(labor);
     setModalVisible(true);
-    // Cargar marcaciones para la fecha actual
     await cargarMarcacionesBackend(fechaSeleccionada);
   };
 
@@ -217,7 +247,10 @@ const LaboresScreen = () => {
     setModalVisible(false);
     setLaborSeleccionada(null);
     setRegistrosPorLabor({});
-    setBusquedaPersona(''); // Limpiar búsqueda al cerrar
+    setBusquedaPersona('');
+    setIsReadingNfc(false);
+    setTipoMarcacion(null);
+    NfcManager.cancelTechnologyRequest().catch(() => {});
   };
 
   const abrirModalFecha = () => {
@@ -237,12 +270,273 @@ const LaboresScreen = () => {
     cargarMarcacionesBackend(fechaISO);
   };
 
+  // Función para marcar ENTRADA con NFC
+  const marcarEntradaNFC = async () => {
+    try {
+      setIsReadingNfc(true);
+      setTipoMarcacion('entrada');
+      
+      const supported = await NfcManager.isSupported();
+      if (!supported) {
+        Alert.alert("NFC no disponible", "Este dispositivo no soporta NFC o está deshabilitado");
+        setIsReadingNfc(false);
+        setTipoMarcacion(null);
+        return;
+      }
+
+      const enabled = await NfcManager.isEnabled();
+      if (!enabled) {
+        Alert.alert("NFC deshabilitado", "Por favor, habilita NFC en la configuración de tu dispositivo");
+        setIsReadingNfc(false);
+        setTipoMarcacion(null);
+        return;
+      }
+
+      console.log('Iniciando lectura NFC para entrada...');
+
+      await NfcManager.requestTechnology(NfcTech.Ndef);
+      const tag = await NfcManager.getTag();
+
+      if (tag && tag.ndefMessage && tag.ndefMessage.length > 0) {
+        const ndefRecord = tag.ndefMessage[0];
+        const payload = ndefRecord.payload;
+        
+        if (payload && payload.length > 0) {
+          const languageCodeLength = payload[0] & 0x3F;
+          const textBytes = payload.slice(1 + languageCodeLength);
+          const personIdStr = String.fromCharCode(...textBytes);
+          const personId = Number(personIdStr);
+
+          console.log('Person ID leído:', personId);
+
+          // Validar si ya tiene entrada sin salida
+          const clave = obtenerClaveLabor(laborSeleccionada!);
+          const registros = registrosPorLabor[clave] || [];
+          const entradaSinSalida = registros.find(m => 
+            m.person_id === personId && 
+            m.entra === 1 && 
+            (!m.sale || m.sale === 0)
+          );
+
+          // Preparar la marcación
+          const ahora = new Date();
+          const marcacion = {
+            person_id: personId,
+            id_labor: laborSeleccionada!.id_labor,
+            cod_cc: laborSeleccionada!.cod_cc,
+            id_usuario: userId!,
+            fecha_marcacion: ahora.toISOString().split('T')[0],
+            entra: 1,
+            sale: 0,
+            hora_entrada: formatTime(ahora),
+            hora_salida: null,
+            estado: 1,
+          };
+
+          console.log('Guardando entrada:', marcacion);
+
+          // Mostrar datos que se van a enviar
+          Alert.alert(
+            'DEBUG - Datos a enviar',
+            `Person ID: ${personId}\nLabor: ${laborSeleccionada!.id_labor}\nCC: ${laborSeleccionada!.cod_cc}\nUsuario: ${userId}\nFecha: ${marcacion.fecha_marcacion}\nHora: ${marcacion.hora_entrada}`,
+            [
+              {
+                text: 'Continuar',
+                onPress: async () => {
+                  try {
+                    const result = await MarcacionesService.addMarcacionOperador(marcacion);
+
+                    await NfcManager.cancelTechnologyRequest();
+                    setIsReadingNfc(false);
+                    setTipoMarcacion(null);
+
+                    if (result.success) {
+                      await cargarMarcacionesBackend(fechaSeleccionada);
+                      setActiveTab('entradas');
+
+                      if (entradaSinSalida) {
+                        Alert.alert(
+                          'Advertencia',
+                          'Esta persona tiene una entrada abierta sin marcar salida. Se ingresó esta nueva entrada pero debe cerrar la anterior.',
+                          [{ text: 'Entendido' }]
+                        );
+                      } else {
+                        Alert.alert('Éxito', 'Entrada registrada correctamente', [{ text: 'OK' }]);
+                      }
+                    } else {
+                      Alert.alert('Error del servidor', `Mensaje: ${result.message || 'No se pudo guardar'}\n\nDatos enviados:\n${JSON.stringify(marcacion, null, 2)}`);
+                    }
+                  } catch (error: any) {
+                    Alert.alert('Error de red', `Error: ${error.message}\n\nURL: ${MarcacionesService.baseUrl}/marcacion/add_marcacion_labores_operador`);
+                  }
+                }
+              },
+              {
+                text: 'Cancelar',
+                style: 'cancel',
+                onPress: () => {
+                  setIsReadingNfc(false);
+                  setTipoMarcacion(null);
+                }
+              }
+            ]
+          );
+        }
+      } else {
+        await NfcManager.cancelTechnologyRequest();
+        setIsReadingNfc(false);
+        setTipoMarcacion(null);
+        Alert.alert('Error', 'Esta pulsera no tiene un Person ID vinculado');
+      }
+
+    } catch (error) {
+      console.warn('Error en marcar entrada:', error);
+      
+      let errorMessage = 'No se pudo leer la pulsera. ';
+      if (error instanceof Error) {
+        if (error.message.includes('cancelled')) {
+          errorMessage += 'Lectura cancelada.';
+        } else if (error.message.includes('timeout')) {
+          errorMessage += 'Tiempo de espera agotado.';
+        } else {
+          errorMessage += error.message;
+        }
+      }
+      
+      Alert.alert('Error', errorMessage);
+      await NfcManager.cancelTechnologyRequest().catch(() => {});
+      setIsReadingNfc(false);
+      setTipoMarcacion(null);
+    }
+  };
+
+  // Función para marcar SALIDA con NFC
+  const marcarSalidaNFC = async () => {
+    try {
+      setIsReadingNfc(true);
+      setTipoMarcacion('salida');
+      
+      const supported = await NfcManager.isSupported();
+      if (!supported) {
+        Alert.alert("NFC no disponible", "Este dispositivo no soporta NFC o está deshabilitado");
+        setIsReadingNfc(false);
+        setTipoMarcacion(null);
+        return;
+      }
+
+      const enabled = await NfcManager.isEnabled();
+      if (!enabled) {
+        Alert.alert("NFC deshabilitado", "Por favor, habilita NFC en la configuración de tu dispositivo");
+        setIsReadingNfc(false);
+        setTipoMarcacion(null);
+        return;
+      }
+
+      console.log('Iniciando lectura NFC para salida...');
+
+      await NfcManager.requestTechnology(NfcTech.Ndef);
+      const tag = await NfcManager.getTag();
+
+      if (tag && tag.ndefMessage && tag.ndefMessage.length > 0) {
+        const ndefRecord = tag.ndefMessage[0];
+        const payload = ndefRecord.payload;
+        
+        if (payload && payload.length > 0) {
+          const languageCodeLength = payload[0] & 0x3F;
+          const textBytes = payload.slice(1 + languageCodeLength);
+          const personIdStr = String.fromCharCode(...textBytes);
+          const personId = Number(personIdStr);
+
+          console.log('Person ID leído:', personId);
+
+          // Preparar la marcación de salida
+          const ahora = new Date();
+          const marcacion = {
+            person_id: personId,
+            id_labor: laborSeleccionada!.id_labor,
+            cod_cc: laborSeleccionada!.cod_cc,
+            id_usuario: userId!,
+            fecha_marcacion: ahora.toISOString().split('T')[0],
+            entra: 0,
+            sale: 1,
+            hora_entrada: null,
+            hora_salida: formatTime(ahora),
+            estado: 1,
+          };
+
+          console.log('Guardando salida:', marcacion);
+
+          // Mostrar datos que se van a enviar
+          Alert.alert(
+            'DEBUG - Datos a enviar',
+            `Person ID: ${personId}\nLabor: ${laborSeleccionada!.id_labor}\nCC: ${laborSeleccionada!.cod_cc}\nUsuario: ${userId}\nFecha: ${marcacion.fecha_marcacion}\nHora: ${marcacion.hora_salida}`,
+            [
+              {
+                text: 'Continuar',
+                onPress: async () => {
+                  try {
+                    const result = await MarcacionesService.addMarcacionOperador(marcacion);
+
+                    await NfcManager.cancelTechnologyRequest();
+                    setIsReadingNfc(false);
+                    setTipoMarcacion(null);
+
+                    if (result.success) {
+                      await cargarMarcacionesBackend(fechaSeleccionada);
+                      setActiveTab('salidas');
+                      Alert.alert('Éxito', 'Salida registrada correctamente', [{ text: 'OK' }]);
+                    } else {
+                      Alert.alert('Error del servidor', `Mensaje: ${result.message || 'No se pudo guardar'}\n\nDatos enviados:\n${JSON.stringify(marcacion, null, 2)}`);
+                    }
+                  } catch (error: any) {
+                    Alert.alert('Error de red', `Error: ${error.message}\n\nURL: ${MarcacionesService.baseUrl}/marcacion/add_marcacion_labores_operador`);
+                  }
+                }
+              },
+              {
+                text: 'Cancelar',
+                style: 'cancel',
+                onPress: () => {
+                  setIsReadingNfc(false);
+                  setTipoMarcacion(null);
+                }
+              }
+            ]
+          );
+        }
+      } else {
+        await NfcManager.cancelTechnologyRequest();
+        setIsReadingNfc(false);
+        setTipoMarcacion(null);
+        Alert.alert('Error', 'Esta pulsera no tiene un Person ID vinculado');
+      }
+
+    } catch (error) {
+      console.warn('Error en marcar salida:', error);
+      
+      let errorMessage = 'No se pudo leer la pulsera. ';
+      if (error instanceof Error) {
+        if (error.message.includes('cancelled')) {
+          errorMessage += 'Lectura cancelada.';
+        } else if (error.message.includes('timeout')) {
+          errorMessage += 'Tiempo de espera agotado.';
+        } else {
+          errorMessage += error.message;
+        }
+      }
+      
+      Alert.alert('Error', errorMessage);
+      await NfcManager.cancelTechnologyRequest().catch(() => {});
+      setIsReadingNfc(false);
+      setTipoMarcacion(null);
+    }
+  };
+
   const getEntradas = (): RegistroItem[] => {
     if (!laborSeleccionada) return [];
     const clave = obtenerClaveLabor(laborSeleccionada);
     const registros = registrosPorLabor[clave]?.filter(r => r.entrada) || [];
     
-    // Filtrar por nombre si hay búsqueda
     if (busquedaPersona.trim()) {
       return registros.filter(registro => 
         registro.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
@@ -257,7 +551,6 @@ const LaboresScreen = () => {
     const clave = obtenerClaveLabor(laborSeleccionada);
     const registros = registrosPorLabor[clave]?.filter(r => r.salida) || [];
     
-    // Filtrar por nombre si hay búsqueda
     if (busquedaPersona.trim()) {
       return registros.filter(registro => 
         registro.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
@@ -268,12 +561,6 @@ const LaboresScreen = () => {
   };
 
   const renderLaborCard = ({ item }: { item: Labor }) => {
-    console.log('🎴 Renderizando card:', {
-      labor: item.labor,
-      cod_cc: item.cod_cc,
-      nombre_cc: item.nombre_cc
-    });
-    
     return (
       <TouchableOpacity
         style={styles.card}
@@ -291,8 +578,6 @@ const LaboresScreen = () => {
       </TouchableOpacity>
     );
   };
-
-  //MODAL
 
   const renderRegistroEntrada = ({ item, index }: { item: RegistroItem, index: number }) => (
     <View style={styles.registroCard}>
@@ -322,12 +607,10 @@ const LaboresScreen = () => {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#007AFF" />
 
-      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Buscar Labores</Text>
       </View>
 
-      {/* Buscador */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -338,7 +621,6 @@ const LaboresScreen = () => {
         />
       </View>
 
-      {/* Contenido principal */}
       <View style={styles.content}>
         {loading ? (
           <View style={styles.loadingContainer}>
@@ -347,7 +629,6 @@ const LaboresScreen = () => {
           </View>
         ) : (
           <>
-            {/* Contador de resultados */}
             <View style={styles.resultsInfo}>
               <Text style={styles.resultsText}>
                 {searchQuery
@@ -356,11 +637,10 @@ const LaboresScreen = () => {
               </Text>
             </View>
 
-            {/* Lista de labores */}
             <FlatList
               data={laboresFiltradas}
               renderItem={renderLaborCard}
-              keyExtractor={(item: Labor) => item.id_labor?.toString() || Math.random().toString()}
+              keyExtractor={(item: Labor) => `${item.id_labor}-${item.cod_cc}` || Math.random().toString()}
               contentContainerStyle={styles.listContainer}
               showsVerticalScrollIndicator={false}
               ListEmptyComponent={
@@ -380,7 +660,7 @@ const LaboresScreen = () => {
         )}
       </View>
 
-      {/* Modal de marcaciones (Solo visualización) */}
+      {/* Modal de marcaciones */}
       <Modal
         animationType="slide"
         transparent={false}
@@ -397,7 +677,6 @@ const LaboresScreen = () => {
             </TouchableOpacity>
           </View>
 
-          {/* Selector de fecha (Solo visualización) */}
           <TouchableOpacity
             style={styles.fechaSelector}
             onPress={abrirModalFecha}
@@ -426,8 +705,50 @@ const LaboresScreen = () => {
             )}
           </View>
 
+          {/* Botones de marcación NFC */}
+          <View style={styles.botonesNfcContainer}>
+            <TouchableOpacity
+              style={[
+                styles.botonNfc,
+                styles.botonEntrada,
+                isReadingNfc && tipoMarcacion !== 'entrada' && styles.botonDisabled
+              ]}
+              onPress={marcarEntradaNFC}
+              disabled={isReadingNfc}
+            >
+              {isReadingNfc && tipoMarcacion === 'entrada' ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={styles.botonNfcText}>📍 Marcar Entrada</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.botonNfc,
+                styles.botonSalida,
+                isReadingNfc && tipoMarcacion !== 'salida' && styles.botonDisabled
+              ]}
+              onPress={marcarSalidaNFC}
+              disabled={isReadingNfc}
+            >
+              {isReadingNfc && tipoMarcacion === 'salida' ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={styles.botonNfcText}>🚪 Marcar Salida</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {isReadingNfc && (
+            <View style={styles.nfcReadingBanner}>
+              <Text style={styles.nfcReadingText}>
+                🔍 Acerca la pulsera al dispositivo...
+              </Text>
+            </View>
+          )}
+
           <View style={styles.tabContainer}>
-            {/* Tabs */}
             <View style={styles.tabHeaders}>
               <TouchableOpacity
                 style={[
@@ -467,7 +788,7 @@ const LaboresScreen = () => {
               {activeTab === 'entradas' ? (
                 <FlatList
                   data={getEntradas()}
-                  keyExtractor={(item, index) => `entrada-${index}`}
+                  keyExtractor={(item, index) => `entrada-${item.person_id}-${index}`}
                   renderItem={renderRegistroEntrada}
                   ListEmptyComponent={
                     <Text style={styles.emptyTabText}>
@@ -479,7 +800,7 @@ const LaboresScreen = () => {
               ) : (
                 <FlatList
                   data={getSalidas()}
-                  keyExtractor={(item, index) => `salida-${index}`}
+                  keyExtractor={(item, index) => `salida-${item.person_id}-${index}`}
                   renderItem={renderRegistroSalida}
                   ListEmptyComponent={
                     <Text style={styles.emptyTabText}>
@@ -637,6 +958,7 @@ const styles = StyleSheet.create({
   fechaSelector: {
     backgroundColor: '#fff',
     margin: 15,
+    marginBottom: 10,
     padding: 15,
     borderRadius: 8,
     elevation: 2,
@@ -654,7 +976,7 @@ const styles = StyleSheet.create({
   buscadorPersonaContainer: {
     backgroundColor: '#fff',
     marginHorizontal: 15,
-    marginBottom: 15,
+    marginBottom: 10,
     borderRadius: 8,
     elevation: 2,
     shadowColor: '#000',
@@ -679,6 +1001,55 @@ const styles = StyleSheet.create({
     color: '#666',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  // Botones NFC
+  botonesNfcContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 15,
+    gap: 10,
+    marginBottom: 10,
+  },
+  botonNfc: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+    minHeight: 50,
+  },
+  botonEntrada: {
+    backgroundColor: '#2e7d32',
+  },
+  botonSalida: {
+    backgroundColor: '#c62828',
+  },
+  botonDisabled: {
+    opacity: 0.5,
+  },
+  botonNfcText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
+  nfcReadingBanner: {
+    backgroundColor: '#e3f2fd',
+    marginHorizontal: 15,
+    marginBottom: 10,
+    padding: 12,
+    borderRadius: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: '#2196F3',
+  },
+  nfcReadingText: {
+    color: '#1565c0',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   tabContainer: {
     flex: 1,

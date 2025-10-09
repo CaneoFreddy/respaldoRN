@@ -11,12 +11,13 @@ export default function OperadorLayout() {
         tabBarStyle: {
           backgroundColor: "#FFFFFF",
         },
+        headerShown: false, // ← ESTO ELIMINA EL HEADER DE TODOS LOS TABS
       }}
     >
       <Tabs.Screen
         name="tres"
         options={{
-          title: "Mis Marcaciones",
+          title: "Labores", // Puedes poner el texto que quieras para el tab bar
           tabBarIcon: ({ color }) => <TabBarIcon name="gears" color={color} />,
         }}
       />

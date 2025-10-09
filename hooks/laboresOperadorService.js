@@ -2,6 +2,8 @@
 class LaboresOperadorService {
   constructor() {
     this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
+    //local
+    //http://192.168.5.233:8088/rdt/labores
   }
 
   async getLaboresPorUsuario(id_usuario) {
@@ -20,10 +22,18 @@ class LaboresOperadorService {
       }
 
       const data = await response.json();
+      
+      // 🔍 DEBUG: Ver qué retorna el backend
+      console.log('📦 Respuesta del backend:', JSON.stringify(data, null, 2));
+          console.log('📦 RESPUESTA COMPLETA:', JSON.stringify(data, null, 2));
+    console.log('📦 PRIMER ITEM:', JSON.stringify(data[0], null, 2));
+
+      // ✅ Si data es un array, usarlo directamente
+      const labores = Array.isArray(data) ? data : (data.labores || []);
 
       return {
         success: true,
-        labores: data.labores || data // depende de cómo responda tu API
+        labores: labores
       };
 
     } catch (error) {

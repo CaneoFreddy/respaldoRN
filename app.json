@@ -23,7 +23,18 @@
               "NSExceptionMinimumTLSVersion": "TLSv1.0"
             }
           }
-        }
+        },
+        "NFCReaderUsageDescription": "Esta aplicación necesita acceso a NFC para leer las pulseras del personal.",
+        "com.apple.developer.nfc.readersession.formats": [
+          "NDEF",
+          "TAG"
+        ]
+      },
+      "entitlements": {
+        "com.apple.developer.nfc.readersession.formats": [
+          "NDEF",
+          "TAG"
+        ]
       }
     },
     "android": {
@@ -33,7 +44,30 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.hlcmarcacionestest.expo",
-      "usesCleartextTraffic": true
+      "usesCleartextTraffic": true,
+      "permissions": [
+        "android.permission.NFC"
+      ],
+      "intentFilters": [
+        {
+          "action": "android.nfc.action.NDEF_DISCOVERED",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ]
+        },
+        {
+          "action": "android.nfc.action.TAG_DISCOVERED",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ]
+        },
+        {
+          "action": "android.nfc.action.TECH_DISCOVERED",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -61,7 +95,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "86d74aeb-255e-433f-b27c-db8347078701"
+        "projectId": "166d3cc3-a1c2-4ac4-8a49-bb7d1c2d302f"
       }
     },
     "owner": "hlcapp"
