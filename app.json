@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "hlc-marcaciones",
-    "slug": "hlcapptest",
+    "slug": "hlcmarcaciones",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -95,7 +95,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "166d3cc3-a1c2-4ac4-8a49-bb7d1c2d302f"
+        "projectId": "5d0dedf1-87f9-41d3-916c-25fa69ab1d59"
       }
     },
     "owner": "hlcapp"

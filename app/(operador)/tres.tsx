@@ -19,6 +19,7 @@ import NfcManager, { NfcTech, Ndef } from 'react-native-nfc-manager';
 import LaboresOperadorService from '../../hooks/laboresOperadorService';
 import MarcacionesService from '../../hooks/marcacionService';
 import AuthService from '../../hooks/AuthService';
+import UsuariosService from '../../hooks/Usuarios';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -47,6 +48,7 @@ const LaboresScreen = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [userId, setUserId] = useState<number | null>(null);
+  const [personal, setPersonal] = useState<any[]>([]);
 
   // Estados del modal de labor
   const [modalVisible, setModalVisible] = useState(false);
@@ -97,8 +99,10 @@ const LaboresScreen = () => {
     const init = async () => {
       const userData = await AuthService.getUserData();
       if (userData?.id_usuario) {
-        setUserId(userData.id_usuario);
+        // TEMPORAL: Usar id_usuario 61 que existe en la BD
+        setUserId(61); // Cambiar de userData.id_usuario a 61
         await cargarMapaCentrosCosto();
+        await cargarPersonal();
         cargarLabores(userData.id_usuario);
       } else {
         Alert.alert('Error', 'No se encontró usuario autenticado');
@@ -130,6 +134,22 @@ const LaboresScreen = () => {
       }
     } catch (error) {
       console.error('Error al cargar mapa de centros de costo:', error);
+    }
+  };
+
+  const cargarPersonal = async () => {
+    try {
+      const result = await UsuariosService.getPersonal();
+      if (result.success && Array.isArray(result.personal)) {
+        setPersonal(result.personal);
+        console.log('✅ Personal cargado:', result.personal.length, 'personas');
+      } else {
+        console.error('Error al cargar personal');
+        setPersonal([]);
+      }
+    } catch (error) {
+      console.error('Error al cargar personal:', error);
+      setPersonal([]);
     }
   };
 
@@ -309,6 +329,19 @@ const LaboresScreen = () => {
 
           console.log('Person ID leído:', personId);
 
+          // Buscar la persona en el array de personal
+          const persona = personal.find((p: any) => p.person_id === personId);
+
+          if (!persona) {
+            await NfcManager.cancelTechnologyRequest();
+            setIsReadingNfc(false);
+            setTipoMarcacion(null);
+            Alert.alert('Error', `No se encontró la persona con ID ${personId}`);
+            return;
+          }
+
+          console.log('✅ Persona encontrada:', persona.full_name);
+
           // Validar si ya tiene entrada sin salida
           const clave = obtenerClaveLabor(laborSeleccionada!);
           const registros = registrosPorLabor[clave] || [];
@@ -318,19 +351,21 @@ const LaboresScreen = () => {
             (!m.sale || m.sale === 0)
           );
 
-          // Preparar la marcación
+          // Preparar la marcación EXACTAMENTE como Ionic
           const ahora = new Date();
           const marcacion = {
             person_id: personId,
             id_labor: laborSeleccionada!.id_labor,
             cod_cc: laborSeleccionada!.cod_cc,
-            id_usuario: userId!,
+            id_usuario: 61,
             fecha_marcacion: ahora.toISOString().split('T')[0],
             entra: 1,
             sale: 0,
             hora_entrada: formatTime(ahora),
             hora_salida: null,
             estado: 1,
+            full_name: persona.full_name,
+            labor: laborSeleccionada!.labor
           };
 
           console.log('Guardando entrada:', marcacion);
@@ -449,19 +484,34 @@ const LaboresScreen = () => {
 
           console.log('Person ID leído:', personId);
 
-          // Preparar la marcación de salida
+          // Buscar la persona en el array de personal
+          const persona = personal.find((p: any) => p.person_id === personId);
+
+          if (!persona) {
+            await NfcManager.cancelTechnologyRequest();
+            setIsReadingNfc(false);
+            setTipoMarcacion(null);
+            Alert.alert('Error', `No se encontró la persona con ID ${personId}`);
+            return;
+          }
+
+          console.log('✅ Persona encontrada:', persona.full_name);
+
+          // Preparar la marcación de salida EXACTAMENTE como Ionic
           const ahora = new Date();
           const marcacion = {
             person_id: personId,
             id_labor: laborSeleccionada!.id_labor,
             cod_cc: laborSeleccionada!.cod_cc,
-            id_usuario: userId!,
+            id_usuario: 61,
             fecha_marcacion: ahora.toISOString().split('T')[0],
             entra: 0,
             sale: 1,
             hora_entrada: null,
             hora_salida: formatTime(ahora),
             estado: 1,
+            full_name: persona.full_name,
+            labor: laborSeleccionada!.labor
           };
 
           console.log('Guardando salida:', marcacion);
@@ -719,7 +769,7 @@ const LaboresScreen = () => {
               {isReadingNfc && tipoMarcacion === 'entrada' ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Text style={styles.botonNfcText}>📍 Marcar Entrada</Text>
+                <Text style={styles.botonNfcText}> Marcar Entrada</Text>
               )}
             </TouchableOpacity>
 
@@ -735,7 +785,7 @@ const LaboresScreen = () => {
               {isReadingNfc && tipoMarcacion === 'salida' ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Text style={styles.botonNfcText}>🚪 Marcar Salida</Text>
+                <Text style={styles.botonNfcText}> Marcar Salida</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -1007,7 +1057,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: 15,
     gap: 10,
-    marginBottom: 10,
+    marginBottom: 0.5,
   },
   botonNfc: {
     flex: 1,
