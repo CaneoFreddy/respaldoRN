@@ -9,8 +9,8 @@ class MarcacionesService {
    * Por favor, asegúrate de que esta URL sea accesible desde el emulador o dispositivo físico.
    */
   constructor() {
-    // this.baseUrl = 'http://186.103.213.115:50940/rdt';
-       this.baseUrl = 'http://186.103.213.115:50940/rdt';
+    this.baseUrl = 'http://186.103.213.115:50940/rdt';
+      //  this.baseUrl = 'http://192.168.5.233:8088/rdt';
   }
 //192.168.0.5
   /**
@@ -28,7 +28,8 @@ class MarcacionesService {
       });
 
       if (!response.ok) {
-        throw new Error(`Error HTTP: ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.mensaje || `Error HTTP: ${response.status}`);
       }
 
       const data = await response.json();
@@ -60,7 +61,8 @@ class MarcacionesService {
       });
 
       if (!response.ok) {
-        throw new Error(`Error HTTP: ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.mensaje || `Error HTTP: ${response.status}`);
       }
 
       const data = await response.json();
@@ -94,7 +96,8 @@ class MarcacionesService {
       });
 
       if (!response.ok) {
-        throw new Error(`Error HTTP: ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.mensaje || `Error HTTP: ${response.status}`);
       }
 
       const responseData = await response.json();
@@ -127,7 +130,8 @@ class MarcacionesService {
       });
 
       if (!response.ok) {
-        throw new Error(`Error HTTP: ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.mensaje || `Error HTTP: ${response.status}`);
       }
 
       const data = await response.json();
@@ -160,7 +164,9 @@ class MarcacionesService {
       });
 
       if (!response.ok) {
-        throw new Error(`Error HTTP: ${response.status}`);
+        // CAMBIO CRÍTICO: Extraer el mensaje del backend antes de lanzar el error
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.mensaje || `Error HTTP: ${response.status}`);
       }
 
       const responseData = await response.json();
@@ -197,7 +203,8 @@ class MarcacionesService {
       });
 
       if (!response.ok) {
-        throw new Error(`Error HTTP: ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.mensaje || `Error HTTP: ${response.status}`);
       }
 
       const responseData = await response.json();
@@ -234,7 +241,8 @@ class MarcacionesService {
       });
 
       if (!response.ok) {
-        throw new Error(`Error HTTP: ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.mensaje || `Error HTTP: ${response.status}`);
       }
 
       const responseData = await response.json();

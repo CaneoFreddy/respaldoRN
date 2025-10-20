@@ -95,9 +95,8 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "5d0dedf1-87f9-41d3-916c-25fa69ab1d59"
+        "projectId": "acd4e76d-c461-4fdf-a0ae-08f442e1fa9b"
       }
-    },
-    "owner": "hlcapp"
+    }
   }
 }

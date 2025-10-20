@@ -7,7 +7,7 @@ class UsuariosService {
   async getPersonal() {
     try {
       const url = `${this.baseUrl}/zona/get_personal_con_zonas_asignadas`;
-
+///zona/get_personal_con_zonas_asignadas_activo_labores
       const response = await fetch(url, {
         method: 'GET',
         headers: {

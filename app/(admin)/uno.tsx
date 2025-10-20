@@ -89,197 +89,202 @@ export default function UserSearchScreen() {
     NfcManager.cancelTechnologyRequest().catch(() => {});
   };
 
-  const leerPulsera = async () => {
-    try {
-      setIsReadingNfc(true);
+const leerPulsera = async () => {
+  try {
+    setIsReadingNfc(true);
+    
+    // Verificar si NFC está soportado
+    const supported = await NfcManager.isSupported();
+    if (!supported) {
+      Alert.alert(
+        "NFC no disponible",
+        "Este dispositivo no soporta NFC o está deshabilitado"
+      );
+      setIsReadingNfc(false);
+      return;
+    }
+
+    // Verificar si NFC está habilitado
+    const enabled = await NfcManager.isEnabled();
+    if (!enabled) {
+      Alert.alert(
+        "NFC deshabilitado",
+        "Por favor, habilita NFC en la configuración de tu dispositivo"
+      );
+      setIsReadingNfc(false);
+      return;
+    }
+
+    console.log("Iniciando lectura NFC...");
+
+    // Solicitar tecnología NFC
+    await NfcManager.requestTechnology(NfcTech.Ndef);
+
+    // Leer el tag
+    const tag = await NfcManager.getTag();
+    console.log("Tag detectado:", tag);
+
+    if (tag) {
+      // Obtener el ID del tag (generalmente en formato hexadecimal)
+      const tagId = tag.id || "ID no disponible";
+      console.log("ID del Tag:", tagId);
       
-      // Verificar si NFC está soportado
-      const supported = await NfcManager.isSupported();
-      if (!supported) {
-        Alert.alert(
-          "NFC no disponible",
-          "Este dispositivo no soporta NFC o está deshabilitado"
-        );
-        setIsReadingNfc(false);
-        return;
-      }
-
-      // Verificar si NFC está habilitado
-      const enabled = await NfcManager.isEnabled();
-      if (!enabled) {
-        Alert.alert(
-          "NFC deshabilitado",
-          "Por favor, habilita NFC en la configuración de tu dispositivo"
-        );
-        setIsReadingNfc(false);
-        return;
-      }
-
-      console.log("Iniciando lectura NFC...");
-
-      // Solicitar tecnología NFC
-      await NfcManager.requestTechnology(NfcTech.Ndef);
-
-      // Leer el tag
-      const tag = await NfcManager.getTag();
-      console.log("Tag detectado:", tag);
-
-      if (tag) {
-        // Obtener el ID del tag (generalmente en formato hexadecimal)
-        const tagId = tag.id || "ID no disponible";
-        console.log("ID del Tag:", tagId);
-        
-        setNfcId(tagId);
-        
-        // Leer el contenido NDEF si existe
-        let personIdEncontrado = "";
-        if (tag.ndefMessage && tag.ndefMessage.length > 0) {
-          try {
-            const ndefRecord = tag.ndefMessage[0];
-            const payload = ndefRecord.payload;
+      setNfcId(tagId);
+      
+      // Leer el contenido NDEF si existe
+      let personIdEncontrado = "";
+      let nombreUsuario = "";
+      
+      if (tag.ndefMessage && tag.ndefMessage.length > 0) {
+        try {
+          const ndefRecord = tag.ndefMessage[0];
+          const payload = ndefRecord.payload;
+          
+          if (payload && payload.length > 0) {
+            const languageCodeLength = payload[0] & 0x3F;
+            const textBytes = payload.slice(1 + languageCodeLength);
+            personIdEncontrado = String.fromCharCode(...textBytes);
             
-            // Decodificar el payload
-            if (payload && payload.length > 0) {
-              // Verificar si es un Text Record (TNF = 0x01, Type = "T")
-              // El primer byte del payload contiene info del idioma
-              const languageCodeLength = payload[0] & 0x3F;
-              
-              // Extraer el texto (saltando el código de idioma)
-              const textBytes = payload.slice(1 + languageCodeLength);
-              personIdEncontrado = String.fromCharCode(...textBytes);
-              
-              console.log("Person ID leído de la pulsera:", personIdEncontrado);
-              setPersonIdLeido(personIdEncontrado);
+            console.log("Person ID leído de la pulsera:", personIdEncontrado);
+            setPersonIdLeido(personIdEncontrado);
+            
+            // Buscar el usuario en los resultados
+            const usuarioEncontrado = results.find((u: Usuario) => u.person_id?.toString() === personIdEncontrado) as Usuario | undefined;
+            
+            if (usuarioEncontrado && usuarioEncontrado.full_name) {
+              nombreUsuario = usuarioEncontrado.full_name;
             }
-          } catch (error) {
-            console.warn("Error decodificando NDEF:", error);
-            setPersonIdLeido("");
           }
-        } else {
-          console.log("No hay mensaje NDEF en esta pulsera");
+        } catch (error) {
+          console.warn("Error decodificando NDEF:", error);
           setPersonIdLeido("");
         }
-        
-        Alert.alert(
-          "Pulsera detectada",
-          `ID Hardware: ${tagId}${personIdEncontrado ? `\nPerson ID: ${personIdEncontrado}` : '\nSin Person ID vinculado'}`,
-          [{ text: "OK" }]
-        );
-      }
-
-      // Cancelar la solicitud de tecnología
-      await NfcManager.cancelTechnologyRequest();
-      setIsReadingNfc(false);
-
-    } catch (error) {
-      console.warn("Error leyendo NFC:", error);
-      
-      let errorMessage = "No se pudo leer la pulsera. ";
-      
-      if (error instanceof Error) {
-        if (error.message.includes("cancelled")) {
-          errorMessage += "Lectura cancelada.";
-        } else if (error.message.includes("timeout")) {
-          errorMessage += "Tiempo de espera agotado.";
-        } else {
-          errorMessage += error.message;
-        }
+      } else {
+        console.log("No hay mensaje NDEF en esta pulsera");
+        setPersonIdLeido("");
       }
       
-      Alert.alert("Error", errorMessage);
-      
-      // Asegurarse de cancelar la solicitud en caso de error
-      await NfcManager.cancelTechnologyRequest().catch(() => {});
-      setIsReadingNfc(false);
-    }
-  };
-
-  const escribirEnPulsera = async (personId: string | number) => {
-    try {
-      setIsWritingNfc(true);
-      
-      // Verificar si NFC está soportado
-      const supported = await NfcManager.isSupported();
-      if (!supported) {
-        Alert.alert(
-          "NFC no disponible",
-          "Este dispositivo no soporta NFC o está deshabilitado"
-        );
-        setIsWritingNfc(false);
-        return false;
-      }
-
-      // Verificar si NFC está habilitado
-      const enabled = await NfcManager.isEnabled();
-      if (!enabled) {
-        Alert.alert(
-          "NFC deshabilitado",
-          "Por favor, habilita NFC en la configuración de tu dispositivo"
-        );
-        setIsWritingNfc(false);
-        return false;
-      }
-
-      console.log("Iniciando escritura NFC...");
-      console.log("Person ID a escribir:", personId);
-
-      // Solicitar tecnología NFC
-      await NfcManager.requestTechnology(NfcTech.Ndef);
-
-      // Convertir el person_id a string
-      const personIdStr = personId.toString();
-
-      // Crear el mensaje NDEF con el person_id
-      const bytes = Ndef.encodeMessage([
-        Ndef.textRecord(personIdStr)
-      ]);
-
-      if (!bytes) {
-        throw new Error("No se pudo codificar el mensaje NDEF");
-      }
-
-      // Escribir en el tag
-      await NfcManager.ndefHandler.writeNdefMessage(bytes);
-      
-      console.log("Escritura exitosa");
-
-      // Cancelar la solicitud de tecnología
-      await NfcManager.cancelTechnologyRequest();
-      setIsWritingNfc(false);
-
       Alert.alert(
-        "Éxito",
-        `La pulsera ha sido vinculada exitosamente.\nPerson ID: ${personIdStr}`,
+        "Pulsera detectada",
+        `ID Hardware: ${tagId}${personIdEncontrado ? `\n\nVinculada a:\n${nombreUsuario || 'Usuario no encontrado'}\n(Person ID: ${personIdEncontrado})` : '\n\nSin Person ID vinculado'}`,
         [{ text: "OK" }]
       );
+    }
 
-      return true;
+    // Cancelar la solicitud de tecnología
+    await NfcManager.cancelTechnologyRequest();
+    setIsReadingNfc(false);
 
-    } catch (error) {
-      console.warn("Error escribiendo en NFC:", error);
-      
-      let errorMessage = "No se pudo escribir en la pulsera. ";
-      
-      if (error instanceof Error) {
-        if (error.message.includes("cancelled")) {
-          errorMessage += "Escritura cancelada.";
-        } else if (error.message.includes("timeout")) {
-          errorMessage += "Tiempo de espera agotado.";
-        } else if (error.message.includes("read-only")) {
-          errorMessage += "La pulsera es de solo lectura.";
-        } else {
-          errorMessage += error.message;
-        }
+  } catch (error) {
+    console.warn("Error leyendo NFC:", error);
+    
+    let errorMessage = "No se pudo leer la pulsera. ";
+    
+    if (error instanceof Error) {
+      if (error.message.includes("cancelled")) {
+        errorMessage += "Lectura cancelada.";
+      } else if (error.message.includes("timeout")) {
+        errorMessage += "Tiempo de espera agotado.";
+      } else {
+        errorMessage += error.message;
       }
-      
-      Alert.alert("Error", errorMessage);
-      
-      // Asegurarse de cancelar la solicitud en caso de error
-      await NfcManager.cancelTechnologyRequest().catch(() => {});
+    }
+    
+    Alert.alert("Error", errorMessage);
+    
+    // Asegurarse de cancelar la solicitud en caso de error
+    await NfcManager.cancelTechnologyRequest().catch(() => {});
+    setIsReadingNfc(false);
+  }
+};
+
+
+const escribirEnPulsera = async (personId: string | number) => {
+  try {
+    setIsWritingNfc(true);
+    
+    // Verificar si NFC está soportado
+    const supported = await NfcManager.isSupported();
+    if (!supported) {
+      Alert.alert(
+        "NFC no disponible",
+        "Este dispositivo no soporta NFC o está deshabilitado"
+      );
       setIsWritingNfc(false);
       return false;
     }
-  };
+
+    // Verificar si NFC está habilitado
+    const enabled = await NfcManager.isEnabled();
+    if (!enabled) {
+      Alert.alert(
+        "NFC deshabilitado",
+        "Por favor, habilita NFC en la configuración de tu dispositivo"
+      );
+      setIsWritingNfc(false);
+      return false;
+    }
+
+    console.log("Iniciando escritura NFC...");
+    console.log("Person ID a escribir:", personId);
+
+    // Solicitar tecnología NFC
+    await NfcManager.requestTechnology(NfcTech.Ndef);
+
+    // Convertir el person_id a string
+    const personIdStr = personId.toString();
+
+    // Crear el mensaje NDEF con el person_id
+    const bytes = Ndef.encodeMessage([
+      Ndef.textRecord(personIdStr)
+    ]);
+
+    if (!bytes) {
+      throw new Error("No se pudo codificar el mensaje NDEF");
+    }
+
+    // Escribir en el tag
+    await NfcManager.ndefHandler.writeNdefMessage(bytes);
+    
+    console.log("Escritura exitosa");
+
+    // Cancelar la solicitud de tecnología
+    await NfcManager.cancelTechnologyRequest();
+    setIsWritingNfc(false);
+
+    Alert.alert(
+      "Éxito",
+      `La pulsera ha sido vinculada exitosamente.\n\nUsuario: ${selectedItem?.full_name}\nPerson ID: ${personIdStr}`,
+      [{ text: "OK" }]
+    );
+
+    return true;
+
+  } catch (error) {
+    console.warn("Error escribiendo en NFC:", error);
+    
+    let errorMessage = "No se pudo escribir en la pulsera. ";
+    
+    if (error instanceof Error) {
+      if (error.message.includes("cancelled")) {
+        errorMessage += "Escritura cancelada.";
+      } else if (error.message.includes("timeout")) {
+        errorMessage += "Tiempo de espera agotado.";
+      } else if (error.message.includes("read-only")) {
+        errorMessage += "La pulsera es de solo lectura.";
+      } else {
+        errorMessage += error.message;
+      }
+    }
+    
+    Alert.alert("Error", errorMessage);
+    
+    // Asegurarse de cancelar la solicitud en caso de error
+    await NfcManager.cancelTechnologyRequest().catch(() => {});
+    setIsWritingNfc(false);
+    return false;
+  }
+};
 
   const vincularPulseraDesdeModal = () => {
     if (!selectedItem || !selectedItem.person_id) {
