@@ -3,7 +3,7 @@ class LaboresService {
   constructor() {
     //http://192.168.0.5:8088/rdt
     // this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
-    this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
+    this.baseUrl = 'http://192.168.5.233:8088/rdt/labores';
     this.laboresCache = null;
   }
 
@@ -13,7 +13,7 @@ class LaboresService {
         console.log('Devolviendo labores desde cache');
         return {
           success: true,
-          labores: this.laboresCache
+          usuarios: this.laboresCache
         };
       }
 
@@ -32,20 +32,20 @@ class LaboresService {
 
       const data = await response.json();
 
-      // ⚠️ Ajusta si tu backend devuelve el array directo o un objeto { labores: [...] }
-      this.laboresCache = data;
+      // El backend ahora devuelve un array de usuarios con sus labores agrupadas
+      this.laboresCache = Array.isArray(data) ? data : [];
 
       return {
         success: true,
-        labores: this.laboresCache
+        usuarios: this.laboresCache
       };
 
     } catch (error) {
       console.error('Error en getTodasLasLabores:', error);
       return {
         success: false,
-        message: error.message || 'Error al cargar labores',
-        labores: []
+        message: error.message || 'Error al cargar usuarios con labores',
+        usuarios: []
       };
     }
   }

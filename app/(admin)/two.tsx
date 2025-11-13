@@ -30,6 +30,15 @@ type LaborItem = {
   updatedAt?: string;
 };
 
+type UsuarioConLabores = {
+  id_usuario: number;
+  username: string;
+  id_sector: number;
+  id_mgs: number;
+  nombre_sector: string;
+  labores: LaborItem[];
+};
+
 type RegistroItem = {
   id_marcacion_labores?: number;
   nombre: string;
@@ -44,8 +53,8 @@ type RegistroItem = {
 };
 
 export default function PersonasScreen() {
-  const [allLabores, setAllLabores] = useState<LaborItem[]>([]);
-  const [selectedCC, setSelectedCC] = useState<string>("");
+  const [allUsuarios, setAllUsuarios] = useState<UsuarioConLabores[]>([]);
+  const [selectedUsuario, setSelectedUsuario] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Estados del modal de labor
@@ -111,24 +120,27 @@ export default function PersonasScreen() {
     cargarLabores();
   }, []);
 
-  // Cargar marcaciones cuando cambia la fecha
+  // Cargar marcaciones cuando cambia la fecha o el usuario seleccionado
   useEffect(() => {
-    if (fechaSeleccionada) {
+    if (fechaSeleccionada && selectedUsuario) {
       cargarMarcacionesBackend(fechaSeleccionada);
+    } else {
+      // Si no hay usuario seleccionado, limpiar las marcaciones
+      setRegistrosPorLabor({});
     }
-  }, [fechaSeleccionada]);
+  }, [fechaSeleccionada, selectedUsuario]);
 
   const cargarLabores = async () => {
     try {
       setLoading(true);
       const result = await LaboresService.getTodasLasLabores();
       if (!result.success)
-        throw new Error(result.message || "Error al cargar labores");
-      const data = Array.isArray(result.labores) ? result.labores : [];
-      setAllLabores(data);
+        throw new Error(result.message || "Error al cargar usuarios con labores");
+      const data = Array.isArray(result.usuarios) ? result.usuarios : [];
+      setAllUsuarios(data);
     } catch (e: any) {
       console.error(e);
-      Alert.alert("Error", e?.message || "No se pudieron cargar las labores");
+      Alert.alert("Error", e?.message || "No se pudieron cargar los usuarios con labores");
     } finally {
       setLoading(false);
     }
@@ -136,24 +148,36 @@ export default function PersonasScreen() {
 
   const cargarMarcacionesBackend = async (fechaFiltrada: string) => {
     try {
-      // Usar la nueva función con filtro de fecha del backend
+      // Validar que haya un usuario seleccionado
+      if (!selectedUsuario) {
+        setRegistrosPorLabor({});
+        return;
+      }
+
+      // Usar la nueva función con filtro de fecha y usuario del backend
       const result =
         await MarcacionesService.getMarcacionesLaboresAdminWithDateFilter(
-          fechaFiltrada as any
+          fechaFiltrada as any,
+          selectedUsuario as any
         );
 
       if (result.success) {
         const marcaciones = result.data?.marcaciones || [];
 
-        // Ya no necesitas filtrar aquí porque el backend ya lo hace
-        // const marcacionesFiltradas = marcaciones.filter((m: any) => {
-        //   const fechaBD = m.fecha_marcacion?.substring(0, 10);
-        //   return fechaBD === fechaFiltrada;
-        // });
+        // Filtrar por id_usuario si el backend no lo hace automáticamente
+        // (filtro adicional en frontend por si acaso)
+        const marcacionesFiltradas = marcaciones.filter((m: any) => {
+          // Si la marcación tiene id_usuario, filtrar por él
+          if (m.id_usuario !== undefined) {
+            return m.id_usuario === selectedUsuario;
+          }
+          // Si no tiene id_usuario en los datos, incluir todas (el backend debería filtrar)
+          return true;
+        });
 
         // Agrupar marcaciones por labor
         const nuevoRegistrosPorLabor: { [key: string]: RegistroItem[] } = {};
-        marcaciones.forEach((m: any) => {
+        marcacionesFiltradas.forEach((m: any) => {
           const clave = `${m.cod_cc}|${m.labor}`;
           if (!nuevoRegistrosPorLabor[clave])
             nuevoRegistrosPorLabor[clave] = [];
@@ -178,27 +202,12 @@ export default function PersonasScreen() {
     }
   };
 
-  // Opciones únicas de centros de costo
-  const centrosCostoOptions = useMemo(() => {
-    const map = new Map<string, { nombre_cc: string; cod_cc?: string }>();
-    for (const item of allLabores) {
-      if (item.nombre_cc && !map.has(item.nombre_cc)) {
-        map.set(item.nombre_cc, {
-          nombre_cc: item.nombre_cc,
-          cod_cc: item.cod_cc,
-        });
-      }
-    }
-    return Array.from(map.values()).sort((a, b) =>
-      a.nombre_cc.localeCompare(b.nombre_cc, "es")
-    );
-  }, [allLabores]);
-
-  // Filtrar labores según centro de costo seleccionado
+  // Obtener labores del usuario seleccionado
   const laboresFiltradas = useMemo(() => {
-    if (!selectedCC) return [];
-    return allLabores.filter((l) => l.nombre_cc === selectedCC);
-  }, [allLabores, selectedCC]);
+    if (!selectedUsuario) return [];
+    const usuarioSeleccionado = allUsuarios.find((u) => u.id_usuario === selectedUsuario);
+    return usuarioSeleccionado?.labores || [];
+  }, [allUsuarios, selectedUsuario]);
 
   const obtenerClaveLabor = (labor: LaborItem): string =>
     `${labor.cod_cc}|${labor.labor}`;
@@ -247,6 +256,10 @@ export default function PersonasScreen() {
 
   // Funciones del FAB
   const abrirModalFab = () => {
+    if (!selectedUsuario) {
+      Alert.alert("Error", "Selecciona primero un sector");
+      return;
+    }
     if (!laborSeleccionada) {
       Alert.alert("Error", "Selecciona primero una labor");
       return;
@@ -313,6 +326,11 @@ export default function PersonasScreen() {
       }
     }
 
+    if (!selectedUsuario) {
+      Alert.alert("Error", "Debes seleccionar un sector antes de crear una marcación.");
+      return;
+    }
+
     try {
       setProcessing(true);
       const horas = String(formData.hora.getHours()).padStart(2, "0");
@@ -323,7 +341,7 @@ export default function PersonasScreen() {
         person_id: parseInt(formData.person_id),
         id_labor: laborSeleccionada.id_labor,
         cod_cc: laborSeleccionada.cod_cc || "",
-        id_usuario: 61,
+        id_usuario: selectedUsuario,
         fecha_marcacion: fechaSeleccionada,
         entra: formData.entra ? 1 : 0,
         sale: formData.entra ? 0 : 1,
@@ -1010,33 +1028,33 @@ export default function PersonasScreen() {
         </View>
       ) : (
         <>
-          {/* Selector de centro de costo */}
+          {/* Selector de sectores */}
           <View style={styles.pickerContainer}>
             <Picker
-              selectedValue={selectedCC}
-              onValueChange={(value) => setSelectedCC(value)}
+              selectedValue={selectedUsuario ? selectedUsuario.toString() : ""}
+              onValueChange={(value) => setSelectedUsuario(value ? parseInt(value) : null)}
               style={styles.picker}
             >
-              <Picker.Item label="Seleccione un centro de costo" value="" />
-              {centrosCostoOptions.map((opt) => (
+              <Picker.Item label="Seleccione sectores" value="" />
+              {allUsuarios.map((usuario) => (
                 <Picker.Item
-                  key={opt.nombre_cc}
-                  label={opt.nombre_cc}
-                  value={opt.nombre_cc}
+                  key={usuario.id_usuario}
+                  label={usuario.username}
+                  value={usuario.id_usuario.toString()}
                 />
               ))}
             </Picker>
           </View>
 
           {/* Lista de labores */}
-          {selectedCC !== "" && (
+          {selectedUsuario !== null && (
             <FlatList
               data={laboresFiltradas}
               keyExtractor={(item) => String(item.id_labor_cc)}
               renderItem={renderLaborCard}
               ListEmptyComponent={
                 <Text style={styles.emptyText}>
-                  No hay labores para este centro de costo.
+                  No hay labores para este usuario.
                 </Text>
               }
               showsVerticalScrollIndicator={false}

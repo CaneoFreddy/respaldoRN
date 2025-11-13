@@ -49,6 +49,8 @@ const LaboresScreen = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [userId, setUserId] = useState<number | null>(null);
+  const [idSector, setIdSector] = useState<number | null>(null);
+  const [nombreUsuario, setNombreUsuario] = useState<string | null>(null);
   const [personal, setPersonal] = useState<any[]>([]);
 
   // Estados del modal de labor
@@ -100,11 +102,22 @@ const LaboresScreen = () => {
     const init = async () => {
       const userData = await AuthService.getUserData();
       if (userData?.id_usuario) {
-        // TEMPORAL: Usar id_usuario 61 que existe en la BD
-        setUserId(61); // Cambiar de userData.id_usuario a 61
+        // Usar el id_usuario real del usuario autenticado
+        setUserId(userData.id_usuario);
+        // Obtener id_sector del usuario si está disponible
+        if (userData.id_sector) {
+          setIdSector(userData.id_sector);
+        }
+        // Obtener username del usuario autenticado para mostrarlo
+        if (userData.username) {
+          setNombreUsuario(userData.username);
+        } else if (userData.nombre_apellido) {
+          // Si no hay username, usar nombre_apellido como alternativa
+          setNombreUsuario(userData.nombre_apellido);
+        }
         await cargarMapaCentrosCosto();
         await cargarPersonal();
-        cargarLabores(userData.id_usuario);
+        cargarLabores(userData.id_usuario, userData.id_sector);
       } else {
         Alert.alert('Error', 'No se encontró usuario autenticado');
       }
@@ -154,11 +167,11 @@ const LaboresScreen = () => {
     }
   };
 
-  const cargarLabores = async (id_usuario: number) => {
+  const cargarLabores = async (id_usuario: number, id_sector: number | null = null) => {
     try {
       setLoading(true);
 
-      const result = await LaboresOperadorService.getLaboresPorUsuario(id_usuario);
+      const result = await LaboresOperadorService.getLaboresPorUsuario(id_usuario, id_sector as any);
 
       if (result.success && Array.isArray(result.labores)) {
         console.log('✅ Labores recibidas:', result.labores);
@@ -183,16 +196,30 @@ const LaboresScreen = () => {
 
   const cargarMarcacionesBackend = async (fechaFiltrada: string) => {
     try {
-      const result = await MarcacionesService.getMarcacionesLaboresAdmin();
+      // Validar que haya un usuario seleccionado
+      if (!userId) {
+        setRegistrosPorLabor({});
+        return;
+      }
+
+      // Usar la función con filtro de fecha y usuario del operador
+      const result = await MarcacionesService.getMarcacionesLaboresAdminWithDateFilter(
+        fechaFiltrada as any,
+        userId as any
+      );
+
       if (result.success) {
         const marcaciones = result.data?.marcaciones || [];
 
+        // Filtrar por id_usuario del operador y por labor/centro de costo
         const marcacionesFiltradas = marcaciones.filter((m: any) => {
           const fechaBD = m.fecha_marcacion?.substring(0, 10);
           const laborCoincide = laborSeleccionada && 
             (m.id_labor === laborSeleccionada.id_labor || m.labor === laborSeleccionada.labor);
           const ccCoincide = laborSeleccionada && m.cod_cc === laborSeleccionada.cod_cc;
-          return fechaBD === fechaFiltrada && laborCoincide && ccCoincide;
+          // Filtrar por id_usuario del operador (solo marcaciones de su sector)
+          const usuarioCoincide = m.id_usuario === userId;
+          return fechaBD === fechaFiltrada && laborCoincide && ccCoincide && usuarioCoincide;
         });
 
         const nuevoRegistrosPorLabor: {[key: string]: RegistroItem[]} = {};
@@ -682,7 +709,7 @@ const marcarEntradaNFC = async () => {
               <Text style={styles.resultsText}>
                 {searchQuery
                   ? `${laboresFiltradas.length} resultado${laboresFiltradas.length !== 1 ? 's' : ''}`
-                  : `${labores.length} labor${labores.length !== 1 ? 'es' : ''} disponible${labores.length !== 1 ? 's' : ''}`}
+                  : `${labores.length} labor${labores.length !== 1 ? 'es' : ''} disponible${labores.length !== 1 ? 's' : ''}${nombreUsuario ? ` - ${nombreUsuario}` : ''}`}
               </Text>
             </View>
 

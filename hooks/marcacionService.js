@@ -9,7 +9,7 @@ class MarcacionesService {
    * Por favor, asegúrate de que esta URL sea accesible desde el emulador o dispositivo físico.
    */
   constructor() {
-    this.baseUrl = 'http://186.103.213.115:50940/rdt';
+    this.baseUrl = 'http://192.168.5.233:8088/rdt';
       //  this.baseUrl = 'http://192.168.5.233:8088/rdt';
   }
 //192.168.0.5
@@ -113,13 +113,24 @@ class MarcacionesService {
       };
     }
   }
-    async getMarcacionesLaboresAdminWithDateFilter(fecha = null) {
+    async getMarcacionesLaboresAdminWithDateFilter(fecha = null, id_usuario = null) {
+      // id_usuario puede ser number, null o undefined
     try {
       let url = `${this.baseUrl}/marcacion/get_marcaciones_admin_with_date_filter`;
+      const params = [];
       
       // Si se proporciona fecha, agregarla como query parameter
       if (fecha) {
-        url += `?fecha=${encodeURIComponent(fecha)}`;
+        params.push(`fecha=${encodeURIComponent(fecha)}`);
+      }
+      
+      // Si se proporciona id_usuario, agregarlo como query parameter
+      if (id_usuario) {
+        params.push(`id_usuario=${encodeURIComponent(id_usuario)}`);
+      }
+      
+      if (params.length > 0) {
+        url += `?${params.join('&')}`;
       }
 
       const response = await fetch(url, {

@@ -1,6 +1,6 @@
 // app/login.tsx
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Image } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../hooks/useAuth';
 
@@ -93,47 +93,62 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Iniciar Sesión</Text>
-      
-      {/* Campo Usuario */}
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={[styles.input, errors.username ? styles.inputError : null]}
-          placeholder="Usuario"
-          value={username}
-          onChangeText={setUsername}
-          editable={!isLoading}
-          autoCapitalize="none"
-          autoCorrect={false}
+      <View style={styles.content}>
+        {/* Logo */}
+        <Image
+          source={require('../assets/images/HlcMarcaciones.png')}
+          style={styles.logoImage}
+          resizeMode="contain"
         />
-        {errors.username ? <Text style={styles.errorText}>{errors.username}</Text> : null}
-      </View>
 
-      {/* Campo Contraseña */}
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={[styles.input, errors.password ? styles.inputError : null]}
-          placeholder="Contraseña"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-          editable={!isLoading}
-        />
-        {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
-      </View>
+        {/* Título */}
+        <Text style={styles.title}>Iniciar Sesión</Text>
+        
+        {/* Campo Usuario */}
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Usuario</Text>
+          <TextInput
+            style={[styles.input, errors.username ? styles.inputError : null]}
+            placeholder="Ingresa tu usuario"
+            placeholderTextColor="#999"
+            value={username}
+            onChangeText={setUsername}
+            editable={!isLoading}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          {errors.username ? <Text style={styles.errorText}>{errors.username}</Text> : null}
+        </View>
 
-      {/* Botón de Login */}
-      <TouchableOpacity
-        style={[styles.button, isLoading ? styles.buttonDisabled : null]}
-        onPress={handleLogin}
-        disabled={isLoading}
-      >
-        {isLoading ? (
-          <ActivityIndicator size="small" color="#fff" />
-        ) : (
-          <Text style={styles.buttonText}>Ingresar</Text>
-        )}
-      </TouchableOpacity>
+        {/* Campo Contraseña */}
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Contraseña</Text>
+          <TextInput
+            style={[styles.input, errors.password ? styles.inputError : null]}
+            placeholder="Ingresa tu contraseña"
+            placeholderTextColor="#999"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+            editable={!isLoading}
+          />
+          {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
+        </View>
+
+        {/* Botón de Login */}
+        <TouchableOpacity
+          style={[styles.button, isLoading ? styles.buttonDisabled : null]}
+          onPress={handleLogin}
+          disabled={isLoading}
+          activeOpacity={0.8}
+        >
+          {isLoading ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text style={styles.buttonText}>Ingresar</Text>
+          )}
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -141,53 +156,86 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
+    backgroundColor: '#f8f9fa',
+    justifyContent: 'flex-start',
+    paddingTop: 40,
+  },
+  content: {
+    width: '100%',
+    paddingHorizontal: 30,
     alignItems: 'center',
-    padding: 20,
-    backgroundColor: '#f5f5f5',
+  },
+  logoImage: {
+    width: 250,
+    height: 140,
+    marginBottom: 20,
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: 'bold',
     marginBottom: 30,
     color: '#333',
+    textAlign: 'center',
   },
   inputContainer: {
     width: '100%',
-    marginBottom: 15,
+    marginBottom: 20,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#555',
+    marginBottom: 8,
+    marginLeft: 4,
   },
   input: {
     width: '100%',
-    padding: 15,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#e0e0e0',
+    borderRadius: 12,
     fontSize: 16,
     backgroundColor: '#fff',
+    color: '#333',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
   },
   inputError: {
-    borderColor: '#ff4444',
+    borderColor: '#d32f2f',
+    backgroundColor: '#ffebee',
   },
   errorText: {
-    color: '#ff4444',
+    color: '#d32f2f',
     fontSize: 12,
-    marginTop: 5,
-    marginLeft: 5,
+    marginTop: 6,
+    marginLeft: 4,
+    fontWeight: '500',
   },
   button: {
     width: '100%',
-    backgroundColor: '#007AFF',
-    padding: 15,
-    borderRadius: 8,
+    backgroundColor: '#1b5e20',
+    padding: 16,
+    borderRadius: 12,
     alignItems: 'center',
     marginTop: 10,
+    shadowColor: '#1b5e20',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 5,
   },
   buttonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: '#9e9e9e',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   buttonText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: 'bold',
+    letterSpacing: 0.5,
   },
 });

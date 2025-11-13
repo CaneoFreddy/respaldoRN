@@ -1,14 +1,19 @@
 // services/LaboresService.js
 class LaboresOperadorService {
   constructor() {
-    this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
+    this.baseUrl = 'http://192.168.5.233:8088/rdt/labores';
     //local
     //http://192.168.5.233:8088/rdt/labores
   }
 
-  async getLaboresPorUsuario(id_usuario) {
+  async getLaboresPorUsuario(id_usuario, id_sector = null) {
     try {
-      const url = `${this.baseUrl}/get_labores_usuario?id_usuario=${id_usuario}`;
+      let url = `${this.baseUrl}/get_labores_usuario?id_usuario=${id_usuario}`;
+      
+      // Si se proporciona id_sector, agregarlo como query parameter
+      if (id_sector) {
+        url += `&id_sector=${encodeURIComponent(id_sector)}`;
+      }
 
       const response = await fetch(url, {
         method: 'GET',
@@ -23,11 +28,6 @@ class LaboresOperadorService {
 
       const data = await response.json();
       
-      // 🔍 DEBUG: Ver qué retorna el backend
-      console.log('📦 Respuesta del backend:', JSON.stringify(data, null, 2));
-          console.log('📦 RESPUESTA COMPLETA:', JSON.stringify(data, null, 2));
-    console.log('📦 PRIMER ITEM:', JSON.stringify(data[0], null, 2));
-
       // ✅ Si data es un array, usarlo directamente
       const labores = Array.isArray(data) ? data : (data.labores || []);
 
