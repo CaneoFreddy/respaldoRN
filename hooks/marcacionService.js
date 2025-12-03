@@ -1,30 +1,42 @@
-// services/MarcacionesService.js
-/**
- * Servicio para gestionar las peticiones a la API de marcaciones.
- * Traducido de la versión de Angular a React Native usando la API de fetch.
- */
+import AuthService from '../hooks/AuthService'; //   Ajusta la ruta según tu estructura
+
 class MarcacionesService {
-  /**
-   * La URL base para las peticiones a la API.
-   * Por favor, asegúrate de que esta URL sea accesible desde el emulador o dispositivo físico.
-   */
   constructor() {
-    this.baseUrl = 'http://192.168.5.233:8088/rdt';
-      //  this.baseUrl = 'http://192.168.5.233:8088/rdt';
+    this.baseUrl = 'http://186.103.213.115:50940/rdt';
   }
-//192.168.0.5
+
   /**
-   * Obtiene las marcaciones de labores del operador.
+   * Función auxiliar para obtener headers con token de autenticación
+   * @returns {Promise<object>} Headers con Content-Type y x-token
+   */
+  async getHeaders() {
+    try {
+      const token = await AuthService.getToken();
+      const headers = {
+        'Content-Type': 'application/json',
+        'x-token': token || '' // Token de autenticación
+      };
+      return headers;
+    } catch (error) {
+      console.error('Error al obtener token:', error);
+      return {
+        'Content-Type': 'application/json',
+        'x-token': '' // Si hay error, enviar vacío (el backend manejará el error)
+      };
+    }
+  }
+
+  /**
    * @returns {Promise<{success: boolean, data?: any, message?: string}>}
    */
   async getMarcacionesLabores() {
     try {
       const url = `${this.baseUrl}/marcacion/get_marcaciones_labores`;
+      const headers = await this.getHeaders();
+
       const response = await fetch(url, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        }
+        headers: headers
       });
 
       if (!response.ok) {
@@ -53,11 +65,11 @@ class MarcacionesService {
   async getMarcacionesLaboresAdmin() {
     try {
       const url = `${this.baseUrl}/marcacion/get_marcaciones_admin`;
+      const headers = await this.getHeaders();
+
       const response = await fetch(url, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        }
+        headers: headers
       });
 
       if (!response.ok) {
@@ -87,11 +99,11 @@ class MarcacionesService {
   async addMarcacionOperador(data) {
     try {
       const url = `${this.baseUrl}/marcacion/add_marcacion_labores_operador`;
+      const headers = await this.getHeaders();
+
       const response = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: headers,
         body: JSON.stringify(data)
       });
 
@@ -113,18 +125,16 @@ class MarcacionesService {
       };
     }
   }
-    async getMarcacionesLaboresAdminWithDateFilter(fecha = null, id_usuario = null) {
-      // id_usuario puede ser number, null o undefined
+
+  async getMarcacionesLaboresAdminWithDateFilter(fecha = null, id_usuario = null) {
     try {
       let url = `${this.baseUrl}/marcacion/get_marcaciones_admin_with_date_filter`;
       const params = [];
       
-      // Si se proporciona fecha, agregarla como query parameter
       if (fecha) {
         params.push(`fecha=${encodeURIComponent(fecha)}`);
       }
       
-      // Si se proporciona id_usuario, agregarlo como query parameter
       if (id_usuario) {
         params.push(`id_usuario=${encodeURIComponent(id_usuario)}`);
       }
@@ -133,11 +143,11 @@ class MarcacionesService {
         url += `?${params.join('&')}`;
       }
 
+      const headers = await this.getHeaders();
+
       const response = await fetch(url, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        }
+        headers: headers
       });
 
       if (!response.ok) {
@@ -158,6 +168,7 @@ class MarcacionesService {
       };
     }
   }
+
   /**
    * Añade una marcación como administrador.
    * @param {object} data - Los datos de la marcación a añadir.
@@ -166,16 +177,15 @@ class MarcacionesService {
   async addMarcacionAdmin(data) {
     try {
       const url = `${this.baseUrl}/marcacion/add_marcacion_labores_admin`;
+      const headers = await this.getHeaders();
+
       const response = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: headers,
         body: JSON.stringify(data)
       });
 
       if (!response.ok) {
-        // CAMBIO CRÍTICO: Extraer el mensaje del backend antes de lanzar el error
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.message || errorData.mensaje || `Error HTTP: ${response.status}`);
       }
@@ -198,18 +208,22 @@ class MarcacionesService {
    * Elimina una marcación de labor cambiando su estado.
    * @param {number} id_marcacion_labores - ID de la marcación a eliminar.
    * @param {number} estado - El nuevo estado (por ejemplo, 0 para eliminado).
+   * @param {number|null} id_usuario_autenticado - ID del usuario autenticado (opcional, para logs).
    * @returns {Promise<{success: boolean, data?: any, message?: string}>}
    */
-  async deleteMarcacionLabor(id_marcacion_labores, estado) {
+  async deleteMarcacionLabor(id_marcacion_labores, estado, id_usuario_autenticado = null) {
     try {
       const url = `${this.baseUrl}/marcacion/delete_marcacion_labores`;
-      const payload = { id_marcacion_labores, estado };
+      const payload = { 
+        id_marcacion_labores, 
+        estado,
+        ...(id_usuario_autenticado && { id_usuario_autenticado }) // Solo agregar si existe
+      };
+      const headers = await this.getHeaders();
 
       const response = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: headers,
         body: JSON.stringify(payload)
       });
 
@@ -232,8 +246,6 @@ class MarcacionesService {
     }
   }
 
-  
-
   /**
    * Actualiza el horario de una marcación.
    * @param {object} data - Los datos de la marcación a actualizar.
@@ -242,12 +254,11 @@ class MarcacionesService {
   async updHorarioMarcacion(data) {
     try {
       const url = `${this.baseUrl}/marcacion/upd_horario`;
+      const headers = await this.getHeaders();
 
       const response = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: headers,
         body: JSON.stringify(data)
       });
 
@@ -273,3 +284,4 @@ class MarcacionesService {
 
 // Exportar una única instancia para usarla en toda la aplicación (Singleton).
 export default new MarcacionesService();
+

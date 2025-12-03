@@ -4,7 +4,7 @@
     "slug": "hlcmarcaciones",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/HlcMarcaciones.png",
     "scheme": "hlcmarcaciones",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -39,7 +39,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/images/HlcMarcaciones.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
@@ -81,7 +81,10 @@
         {
           "android": {
             "usesCleartextTraffic": true,
-            "networkSecurityConfig": "network_security_config"
+            "networkSecurityConfig": "network_security_config",
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "jsEngine": "hermes"
           },
           "ios": {
             "deploymentTarget": "15.1"

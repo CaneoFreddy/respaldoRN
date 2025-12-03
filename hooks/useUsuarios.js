@@ -1,7 +1,6 @@
 // hooks/useUsuarios.js
 import { useState, useEffect } from 'react';
-import UsuariosService from '../hooks/Usuarios'; // 👈 ojo, apunta al service real
-
+import UsuariosService from '../hooks/Usuarios'; 
 export const useUsuarios = () => {
   const [data, setData] = useState([]);
   const [results, setResults] = useState([]);

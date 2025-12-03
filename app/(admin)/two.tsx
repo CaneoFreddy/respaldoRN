@@ -17,6 +17,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import LaboresService from "../../hooks/laboresService";
 import MarcacionesService from "../../hooks/marcacionService";
 import { useUsuarios } from "../../hooks/useUsuarios";
+import AuthService from "../../hooks/AuthService";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -56,6 +57,8 @@ export default function PersonasScreen() {
   const [allUsuarios, setAllUsuarios] = useState<UsuarioConLabores[]>([]);
   const [selectedUsuario, setSelectedUsuario] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  // Estado para el id_usuario del usuario autenticado (para logs)
+  const [idUsuarioAutenticado, setIdUsuarioAutenticado] = useState<number | null>(null);
 
   // Estados del modal de labor
   const [modalVisible, setModalVisible] = useState(false);
@@ -114,6 +117,21 @@ export default function PersonasScreen() {
 
   // NUEVO: Estado para el buscador de personas en el modal principal
   const [busquedaPersona, setBusquedaPersona] = useState<string>("");
+
+  // Cargar id_usuario del usuario autenticado al inicio
+  useEffect(() => {
+    const cargarUsuarioAutenticado = async () => {
+      try {
+        const userData = await AuthService.getUserData();
+        if (userData?.id_usuario) {
+          setIdUsuarioAutenticado(userData.id_usuario);
+        }
+      } catch (error) {
+        console.error('Error al cargar usuario autenticado:', error);
+      }
+    };
+    cargarUsuarioAutenticado();
+  }, []);
 
   // Cargar labores desde API
   useEffect(() => {
@@ -341,7 +359,8 @@ export default function PersonasScreen() {
         person_id: parseInt(formData.person_id),
         id_labor: laborSeleccionada.id_labor,
         cod_cc: laborSeleccionada.cod_cc || "",
-        id_usuario: selectedUsuario,
+        id_usuario: selectedUsuario, // Sector seleccionado (lógica de negocio)
+        id_usuario_autenticado: idUsuarioAutenticado, // Usuario logueado (para logs)
         fecha_marcacion: fechaSeleccionada,
         entra: formData.entra ? 1 : 0,
         sale: formData.entra ? 0 : 1,
@@ -540,6 +559,7 @@ export default function PersonasScreen() {
         sale: tipo === "salida" ? 1 : 0,
         hora_entrada: tipo === "entrada" ? horaFormateada : null,
         hora_salida: tipo === "salida" ? horaFormateada : null,
+        id_usuario_autenticado: idUsuarioAutenticado, // Usuario logueado (para logs)
       };
 
       console.log("Payload enviado:", payload);
@@ -599,7 +619,8 @@ export default function PersonasScreen() {
               setProcessing(true);
               const resp = await MarcacionesService.deleteMarcacionLabor(
                 registro.id_marcacion_labores,
-                0
+                0,
+                idUsuarioAutenticado // Usuario logueado (para logs)
               );
               if (!resp.success)
                 throw new Error(
