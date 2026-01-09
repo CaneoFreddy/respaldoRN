@@ -406,7 +406,7 @@ const marcarEntradaNFC = async () => {
         // Confirmación opcional antes de enviar
         Alert.alert(
           'Usted va a marcar entrada con las siguientes credenciales:',
-          `Person ID: ${personId}\nLabor: ${laborSeleccionada!.id_labor}\nCC: ${laborSeleccionada!.cod_cc}\nUsuario: ${laborSeleccionada!.id_usuario}\nFecha: ${marcacion.fecha_marcacion}\nHora: ${marcacion.hora_entrada}`,
+          `Nombre: ${persona.full_name}\nLabor: ${laborSeleccionada!.labor}\nFecha: ${marcacion.fecha_marcacion}\nHora: ${marcacion.hora_entrada}`,
           [
             {
               text: 'Continuar',
@@ -544,8 +544,8 @@ const marcarEntradaNFC = async () => {
 
           // Mostrar datos que se van a enviar
           Alert.alert(
-            'Usted va a marcar con las siguientes credenciales: :',
-            `Person ID: ${personId}\nLabor: ${laborSeleccionada!.id_labor}\nCC: ${laborSeleccionada!.cod_cc}\nUsuario: ${userId}\nFecha: ${marcacion.fecha_marcacion}\nHora: ${marcacion.hora_salida}`,
+            'Usted va a marcar salida con las siguientes credenciales:',
+            `Nombre: ${persona.full_name}\nLabor: ${laborSeleccionada!.labor}\nFecha: ${marcacion.fecha_marcacion}\nHora: ${marcacion.hora_salida}`,
             [
               {
                 text: 'Continuar',
