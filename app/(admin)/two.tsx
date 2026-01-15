@@ -375,7 +375,25 @@ export default function PersonasScreen() {
           result.message || "Error desconocido al crear la marcación"
         );
 
-      Alert.alert("Éxito", "Marcación creada correctamente");
+      // Verificar si hubo cierre automático de labor anterior
+      if (result.data?.auto_closed) {
+        const closed = result.data.auto_closed;
+        Alert.alert(
+          "⚠️ Labor Anterior Cerrada Automáticamente",
+          `Se cerró automáticamente la entrada de ${formData.personName} en:\n\n` +
+          `📋 Labor: ${closed.labor}\n` +
+          `🏢 Centro de Costo: ${closed.nombre_cc}\n` +
+          `📅 Fecha: ${formatFecha(closed.fecha_marcacion)}\n` +
+          `🕐 Entrada: ${closed.hora_entrada}\n` +
+          `🕑 Salida: ${closed.hora_salida}\n` +
+          `⏱️ Tiempo trabajado: ${closed.tiempo}\n\n` +
+          `✅ Se creó la nueva marcación correctamente.`,
+          [{ text: "Entendido" }]
+        );
+      } else {
+        Alert.alert("Éxito", "Marcación creada correctamente");
+      }
+
       setModalFabVisible(false);
       await cargarMarcacionesBackend(fechaSeleccionada);
     } catch (error: any) {
@@ -594,7 +612,7 @@ export default function PersonasScreen() {
       Alert.alert(
         "Error",
         error?.message ||
-          "No se pudo actualizar el horario. Verifique el formato de los datos."
+        "No se pudo actualizar el horario. Verifique el formato de los datos."
       );
     } finally {
       setProcessing(false);
@@ -682,8 +700,8 @@ export default function PersonasScreen() {
     const isEditing = editandoRegistro[key];
     const horaMostrar = item.horaTemporal
       ? `${String(item.horaTemporal.getHours()).padStart(2, "0")}:${String(
-          item.horaTemporal.getMinutes()
-        ).padStart(2, "0")}`
+        item.horaTemporal.getMinutes()
+      ).padStart(2, "0")}`
       : item.entrada;
 
     return (
@@ -774,8 +792,8 @@ export default function PersonasScreen() {
     const isEditing = editandoRegistro[key];
     const horaMostrar = item.horaTemporal
       ? `${String(item.horaTemporal.getHours()).padStart(2, "0")}:${String(
-          item.horaTemporal.getMinutes()
-        ).padStart(2, "0")}`
+        item.horaTemporal.getMinutes()
+      ).padStart(2, "0")}`
       : item.salida;
 
     return (
@@ -1015,7 +1033,7 @@ export default function PersonasScreen() {
                 style={[
                   styles.guardarButton,
                   (!formData.person_id || processing) &&
-                    styles.guardarButtonDisabled,
+                  styles.guardarButtonDisabled,
                 ]}
                 onPress={guardarNuevaMarcacion}
                 disabled={!formData.person_id || processing}
@@ -1267,8 +1285,8 @@ export default function PersonasScreen() {
               value={
                 showTimePicker.index !== null
                   ? registrosPorLabor[obtenerClaveLabor(laborSeleccionada!)]?.[
-                      showTimePicker.index
-                    ]?.horaTemporal || new Date()
+                    showTimePicker.index
+                  ]?.horaTemporal || new Date()
                   : new Date()
               }
               mode="time"

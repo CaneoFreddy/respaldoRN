@@ -1,7 +1,7 @@
 // services/UsuariosService.js
 class UsuariosService {
   constructor() {
-    this.baseUrl = 'http://186.103.213.115:50940/rdt';
+    this.baseUrl = 'http://192.168.5.211:8088/rdt';
   }
 
   async getPersonal() {

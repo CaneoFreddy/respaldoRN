@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // const API_BASE_URL = 'http://186.103.213.115:50940/rdt'; // Base URL sin /sign_in
-const API_BASE_URL = 'http://186.103.213.115:50940/rdt';
+const API_BASE_URL = 'http://192.168.5.211:8088/rdt';
 class AuthService {
   
   // Método para hacer login (equivalente a tu servicio de Angular)

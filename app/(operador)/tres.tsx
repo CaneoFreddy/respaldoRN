@@ -56,7 +56,7 @@ const LaboresScreen = () => {
   // Estados del modal de labor
   const [modalVisible, setModalVisible] = useState(false);
   const [laborSeleccionada, setLaborSeleccionada] = useState<Labor | null>(null);
-  const [registrosPorLabor, setRegistrosPorLabor] = useState<{[key: string]: RegistroItem[]}>({});
+  const [registrosPorLabor, setRegistrosPorLabor] = useState<{ [key: string]: RegistroItem[] }>({});
   const [activeTab, setActiveTab] = useState<'entradas' | 'salidas'>('entradas');
 
   // Estados para el selector de fecha
@@ -69,7 +69,7 @@ const LaboresScreen = () => {
   const [busquedaPersona, setBusquedaPersona] = useState<string>('');
 
   // Nuevo estado para mapeo de centros de costo
-  const [mapaCentrosCosto, setMapaCentrosCosto] = useState<{[key: string]: string}>({});
+  const [mapaCentrosCosto, setMapaCentrosCosto] = useState<{ [key: string]: string }>({});
 
   // Estados para NFC
   const [isReadingNfc, setIsReadingNfc] = useState(false);
@@ -94,7 +94,7 @@ const LaboresScreen = () => {
     initNfc();
 
     return () => {
-      NfcManager.cancelTechnologyRequest().catch(() => {});
+      NfcManager.cancelTechnologyRequest().catch(() => { });
     };
   }, []);
 
@@ -131,19 +131,44 @@ const LaboresScreen = () => {
     }
   }, [fechaSeleccionada, laborSeleccionada]);
 
+  // Actualización automática de fecha sin necesidad de cerrar sesión
+  useEffect(() => {
+    const checkDateChange = () => {
+      const now = new Date();
+      const hour = now.getHours();
+
+      // Solo verificar entre 23:00 y 01:00 (horario crítico de cambio de día)
+      if (hour === 23 || hour === 0) {
+        const newDate = now.toISOString().split('T')[0];
+        if (newDate !== fechaSeleccionada) {
+          console.log('📅 Fecha actualizada automáticamente:', newDate);
+          setFechaSeleccionada(newDate);
+        }
+      }
+    };
+
+    // Verificar cada 30 segundos
+    const interval = setInterval(checkDateChange, 30000);
+
+    // Verificar inmediatamente al montar el componente
+    checkDateChange();
+
+    return () => clearInterval(interval);
+  }, [fechaSeleccionada]);
+
   const cargarMapaCentrosCosto = async () => {
     try {
       const result = await MarcacionesService.getMarcacionesLaboresAdmin();
-      
+
       if (result.success && result.data?.marcaciones) {
-        const mapa: {[key: string]: string} = {};
-        
+        const mapa: { [key: string]: string } = {};
+
         result.data.marcaciones.forEach((marcacion: any) => {
           if (marcacion.cod_cc && marcacion.nombre_cc) {
             mapa[marcacion.cod_cc] = marcacion.nombre_cc;
           }
         });
-        
+
         setMapaCentrosCosto(mapa);
       }
     } catch (error) {
@@ -175,7 +200,7 @@ const LaboresScreen = () => {
 
       if (result.success && Array.isArray(result.labores)) {
         console.log('✅ Labores recibidas:', result.labores);
-        
+
         setLabores(result.labores);
         setLaboresFiltradas(result.labores);
       } else {
@@ -214,7 +239,7 @@ const LaboresScreen = () => {
         // Filtrar por id_usuario del operador y por labor/centro de costo
         const marcacionesFiltradas = marcaciones.filter((m: any) => {
           const fechaBD = m.fecha_marcacion?.substring(0, 10);
-          const laborCoincide = laborSeleccionada && 
+          const laborCoincide = laborSeleccionada &&
             (m.id_labor === laborSeleccionada.id_labor || m.labor === laborSeleccionada.labor);
           const ccCoincide = laborSeleccionada && m.cod_cc === laborSeleccionada.cod_cc;
           // Filtrar por id_usuario del operador (solo marcaciones de su sector)
@@ -222,7 +247,7 @@ const LaboresScreen = () => {
           return fechaBD === fechaFiltrada && laborCoincide && ccCoincide && usuarioCoincide;
         });
 
-        const nuevoRegistrosPorLabor: {[key: string]: RegistroItem[]} = {};
+        const nuevoRegistrosPorLabor: { [key: string]: RegistroItem[] } = {};
         marcacionesFiltradas.forEach((m: any) => {
           const clave = `${m.cod_cc}|${m.labor}`;
           if (!nuevoRegistrosPorLabor[clave]) nuevoRegistrosPorLabor[clave] = [];
@@ -253,9 +278,9 @@ const LaboresScreen = () => {
       const laborText = labor.labor?.toLowerCase() || '';
       const codCcText = labor.cod_cc?.toLowerCase() || '';
       const nombreCcText = labor.nombre_cc?.toLowerCase() || '';
-      return laborText.includes(textoLower) || 
-             codCcText.includes(textoLower) || 
-             nombreCcText.includes(textoLower);
+      return laborText.includes(textoLower) ||
+        codCcText.includes(textoLower) ||
+        nombreCcText.includes(textoLower);
     });
 
     setLaboresFiltradas(filtradas);
@@ -265,7 +290,7 @@ const LaboresScreen = () => {
   const formatHora = (datetime: string | null): string => {
     if (!datetime) return '';
     if (datetime.match(/^\d{2}:\d{2}$/)) return datetime;
-    
+
     const fecha = new Date(datetime.includes('T') ? datetime : `1970-01-01T${datetime}`);
     const horas = String(fecha.getHours()).padStart(2, '0');
     const minutos = String(fecha.getMinutes()).padStart(2, '0');
@@ -298,7 +323,7 @@ const LaboresScreen = () => {
     setBusquedaPersona('');
     setIsReadingNfc(false);
     setTipoMarcacion(null);
-    NfcManager.cancelTechnologyRequest().catch(() => {});
+    NfcManager.cancelTechnologyRequest().catch(() => { });
   };
 
   const abrirModalFecha = () => {
@@ -319,156 +344,163 @@ const LaboresScreen = () => {
   };
 
   // Función para marcar ENTRADA con NFC
-const marcarEntradaNFC = async () => {
-  try {
-    setIsReadingNfc(true);
-    setTipoMarcacion('entrada');
+  const marcarEntradaNFC = async () => {
+    try {
+      setIsReadingNfc(true);
+      setTipoMarcacion('entrada');
 
-    const supported = await NfcManager.isSupported();
-    if (!supported) {
-      Alert.alert("NFC no disponible", "Este dispositivo no soporta NFC o está deshabilitado");
-      setIsReadingNfc(false);
-      setTipoMarcacion(null);
-      return;
-    }
-
-    const enabled = await NfcManager.isEnabled();
-    if (!enabled) {
-      Alert.alert("NFC deshabilitado", "Por favor, habilita NFC en la configuración de tu dispositivo");
-      setIsReadingNfc(false);
-      setTipoMarcacion(null);
-      return;
-    }
-
-    console.log('Iniciando lectura NFC para entrada...');
-
-    await NfcManager.requestTechnology(NfcTech.Ndef);
-    const tag = await NfcManager.getTag();
-
-    if (tag && tag.ndefMessage && tag.ndefMessage.length > 0) {
-      const ndefRecord = tag.ndefMessage[0];
-      const payload = ndefRecord.payload;
-
-      if (payload && payload.length > 0) {
-        const languageCodeLength = payload[0] & 0x3F;
-        const textBytes = payload.slice(1 + languageCodeLength);
-        const personIdStr = String.fromCharCode(...textBytes);
-        const personId = Number(personIdStr);
-
-        console.log('Person ID leído:', personId);
-
-        const persona = personal.find((p: any) => p.person_id === personId);
-
-        if (!persona) {
-          await NfcManager.cancelTechnologyRequest();
-          setIsReadingNfc(false);
-          setTipoMarcacion(null);
-          Alert.alert('Error', `No se encontró la persona con ID ${personId}`);
-          return;
-        }
-
-        console.log('✅ Persona encontrada:', persona.full_name);
-
-        const clave = obtenerClaveLabor(laborSeleccionada!);
-        const registros = registrosPorLabor[clave] || [];
-        const entradaSinSalida = registros.find(m =>
-          m.person_id === personId &&
-          m.entra === 1 &&
-          (!m.sale || m.sale === 0)
-        );
-
-        if (entradaSinSalida) {
-          await NfcManager.cancelTechnologyRequest();
-          setIsReadingNfc(false);
-          setTipoMarcacion(null);
-          Alert.alert('Error', 'Ya existe una entrada sin salida registrada para esta persona.');
-          return;
-        }
-
-        const ahora = new Date();
-        const marcacion = {
-          person_id: personId,
-          id_labor: laborSeleccionada!.id_labor,
-          cod_cc: laborSeleccionada!.cod_cc,
-          id_usuario: laborSeleccionada!.id_usuario,
-          fecha_marcacion: ahora.toISOString().split('T')[0],
-          entra: 1,
-          sale: 0,
-          hora_entrada: formatTime(ahora),
-          hora_salida: null,
-          estado: 1,
-          full_name: persona.full_name,
-          labor: laborSeleccionada!.labor
-        };
-
-        console.log('Guardando entrada:', marcacion);
-
-        // Confirmación opcional antes de enviar
-        Alert.alert(
-          'Usted va a marcar entrada con las siguientes credenciales:',
-          `Nombre: ${persona.full_name}\nLabor: ${laborSeleccionada!.labor}\nFecha: ${marcacion.fecha_marcacion}\nHora: ${marcacion.hora_entrada}`,
-          [
-            {
-              text: 'Continuar',
-              onPress: async () => {
-                try {
-                  const result = await MarcacionesService.addMarcacionOperador(marcacion);
-                  await NfcManager.cancelTechnologyRequest();
-                  setIsReadingNfc(false);
-                  setTipoMarcacion(null);
-
-                  if (result.success) {
-                    await cargarMarcacionesBackend(fechaSeleccionada);
-                    setActiveTab('entradas');
-                    Alert.alert('Éxito', 'Entrada registrada correctamente', [{ text: 'OK' }]);
-                  } else {
-                    Alert.alert('Error del servidor', `Mensaje: ${result.message || 'No se pudo guardar'}\n\nDatos enviados:\n${JSON.stringify(marcacion, null, 2)}`);
-                  }
-                } catch (error: any) {
-                  Alert.alert('Error de red', `Error: ${error.message}\n\nURL: ${MarcacionesService.baseUrl}/marcacion/add_marcacion_labores_operador`);
-                }
-              }
-            },
-            {
-              text: 'Cancelar',
-              style: 'cancel',
-              onPress: async () => {
-                await NfcManager.cancelTechnologyRequest().catch(() => {});
-                setIsReadingNfc(false);
-                setTipoMarcacion(null);
-              }
-            }
-          ]
-        );
-
-      } else {
-        await NfcManager.cancelTechnologyRequest();
+      const supported = await NfcManager.isSupported();
+      if (!supported) {
+        Alert.alert("NFC no disponible", "Este dispositivo no soporta NFC o está deshabilitado");
         setIsReadingNfc(false);
         setTipoMarcacion(null);
-        Alert.alert('Error', 'Esta pulsera no tiene un Person ID vinculado');
+        return;
       }
-    }
 
-  } catch (error) {
-    console.warn('Error en marcar entrada:', error);
-
-    let errorMessage = 'No se pudo leer la pulsera. ';
-    if (error instanceof Error) {
-      if (error.message.includes('cancelled')) {
-        errorMessage += 'Lectura cancelada.';
-      } else if (error.message.includes('timeout')) {
-        errorMessage += 'Tiempo de espera agotado.';
-      } else {
-        errorMessage += error.message;
+      const enabled = await NfcManager.isEnabled();
+      if (!enabled) {
+        Alert.alert("NFC deshabilitado", "Por favor, habilita NFC en la configuración de tu dispositivo");
+        setIsReadingNfc(false);
+        setTipoMarcacion(null);
+        return;
       }
-    }
 
-    Alert.alert('Error', errorMessage);
-    await NfcManager.cancelTechnologyRequest().catch(() => {});
-    setIsReadingNfc(false);
-    setTipoMarcacion(null);
-  }
-};
+      console.log('Iniciando lectura NFC para entrada...');
+
+      await NfcManager.requestTechnology(NfcTech.Ndef);
+      const tag = await NfcManager.getTag();
+
+      if (tag && tag.ndefMessage && tag.ndefMessage.length > 0) {
+        const ndefRecord = tag.ndefMessage[0];
+        const payload = ndefRecord.payload;
+
+        if (payload && payload.length > 0) {
+          const languageCodeLength = payload[0] & 0x3F;
+          const textBytes = payload.slice(1 + languageCodeLength);
+          const personIdStr = String.fromCharCode(...textBytes);
+          const personId = Number(personIdStr);
+
+          console.log('Person ID leído:', personId);
+
+          const persona = personal.find((p: any) => p.person_id === personId);
+
+          if (!persona) {
+            await NfcManager.cancelTechnologyRequest();
+            setIsReadingNfc(false);
+            setTipoMarcacion(null);
+            Alert.alert('Error', `No se encontró la persona con ID ${personId}`);
+            return;
+          }
+
+          console.log('✅ Persona encontrada:', persona.full_name);
+
+          // NOTA: Se removió la validación local de entrada sin salida
+          // El backend ahora maneja esto automáticamente, cerrando la entrada anterior si existe
+
+          const ahora = new Date();
+          const marcacion = {
+            person_id: personId,
+            id_labor: laborSeleccionada!.id_labor,
+            cod_cc: laborSeleccionada!.cod_cc,
+            id_usuario: laborSeleccionada!.id_usuario,
+            fecha_marcacion: ahora.toISOString().split('T')[0],
+            entra: 1,
+            sale: 0,
+            hora_entrada: formatTime(ahora),
+            hora_salida: null,
+            estado: 1,
+            full_name: persona.full_name,
+            labor: laborSeleccionada!.labor
+          };
+
+          console.log('Guardando entrada:', marcacion);
+
+          // Confirmación opcional antes de enviar
+          Alert.alert(
+            'Usted va a marcar entrada con las siguientes credenciales:',
+            `Nombre: ${persona.full_name}\nLabor: ${laborSeleccionada!.labor}\nFecha: ${marcacion.fecha_marcacion}\nHora: ${marcacion.hora_entrada}`,
+            [
+              {
+                text: 'Continuar',
+                onPress: async () => {
+                  try {
+                    const result = await MarcacionesService.addMarcacionOperador(marcacion);
+                    await NfcManager.cancelTechnologyRequest();
+                    setIsReadingNfc(false);
+                    setTipoMarcacion(null);
+
+                    if (result.success) {
+                      // Verificar si hubo cierre automático de labor anterior
+                      if (result.data?.auto_closed) {
+                        const closed = result.data.auto_closed;
+                        Alert.alert(
+                          '⚠️ Labor Anterior Cerrada Automáticamente',
+                          `Se cerró automáticamente tu entrada en:\n\n` +
+                          `📋 Labor: ${closed.labor}\n` +
+                          `🏢 Centro de Costo: ${closed.nombre_cc}\n` +
+                          `🕐 Entrada: ${closed.hora_entrada}\n` +
+                          `🕑 Salida: ${closed.hora_salida}\n` +
+                          `⏱️ Tiempo trabajado: ${closed.tiempo}\n\n` +
+                          `✅ Se marcó tu entrada en ${laborSeleccionada!.labor}`,
+                          [{ text: 'Entendido' }]
+                        );
+                      }
+
+                      await cargarMarcacionesBackend(fechaSeleccionada);
+                      setActiveTab('entradas');
+
+                      // Solo mostrar éxito si NO hubo cierre automático (para no duplicar alertas)
+                      if (!result.data?.auto_closed) {
+                        Alert.alert('Éxito', 'Entrada registrada correctamente', [{ text: 'OK' }]);
+                      }
+                    } else {
+                      Alert.alert('Error del servidor', `Mensaje: ${result.message || 'No se pudo guardar'}\n\nDatos enviados:\n${JSON.stringify(marcacion, null, 2)}`);
+                    }
+                  } catch (error: any) {
+                    Alert.alert('Error de red', `Error: ${error.message}\n\nURL: ${MarcacionesService.baseUrl}/marcacion/add_marcacion_labores_operador`);
+                  }
+                }
+              },
+              {
+                text: 'Cancelar',
+                style: 'cancel',
+                onPress: async () => {
+                  await NfcManager.cancelTechnologyRequest().catch(() => { });
+                  setIsReadingNfc(false);
+                  setTipoMarcacion(null);
+                }
+              }
+            ]
+          );
+
+        } else {
+          await NfcManager.cancelTechnologyRequest();
+          setIsReadingNfc(false);
+          setTipoMarcacion(null);
+          Alert.alert('Error', 'Esta pulsera no tiene un Person ID vinculado');
+        }
+      }
+
+    } catch (error) {
+      console.warn('Error en marcar entrada:', error);
+
+      let errorMessage = 'No se pudo leer la pulsera. ';
+      if (error instanceof Error) {
+        if (error.message.includes('cancelled')) {
+          errorMessage += 'Lectura cancelada.';
+        } else if (error.message.includes('timeout')) {
+          errorMessage += 'Tiempo de espera agotado.';
+        } else {
+          errorMessage += error.message;
+        }
+      }
+
+      Alert.alert('Error', errorMessage);
+      await NfcManager.cancelTechnologyRequest().catch(() => { });
+      setIsReadingNfc(false);
+      setTipoMarcacion(null);
+    }
+  };
 
 
   // Función para marcar SALIDA con NFC
@@ -476,7 +508,7 @@ const marcarEntradaNFC = async () => {
     try {
       setIsReadingNfc(true);
       setTipoMarcacion('salida');
-      
+
       const supported = await NfcManager.isSupported();
       if (!supported) {
         Alert.alert("NFC no disponible", "Este dispositivo no soporta NFC o está deshabilitado");
@@ -501,7 +533,7 @@ const marcarEntradaNFC = async () => {
       if (tag && tag.ndefMessage && tag.ndefMessage.length > 0) {
         const ndefRecord = tag.ndefMessage[0];
         const payload = ndefRecord.payload;
-        
+
         if (payload && payload.length > 0) {
           const languageCodeLength = payload[0] & 0x3F;
           const textBytes = payload.slice(1 + languageCodeLength);
@@ -529,7 +561,7 @@ const marcarEntradaNFC = async () => {
             person_id: personId,
             id_labor: laborSeleccionada!.id_labor,
             cod_cc: laborSeleccionada!.cod_cc,
-            id_usuario:laborSeleccionada!.id_usuario ,
+            id_usuario: laborSeleccionada!.id_usuario,
             fecha_marcacion: ahora.toISOString().split('T')[0],
             entra: 0,
             sale: 1,
@@ -589,7 +621,7 @@ const marcarEntradaNFC = async () => {
 
     } catch (error) {
       console.warn('Error en marcar salida:', error);
-      
+
       let errorMessage = 'No se pudo leer la pulsera. ';
       if (error instanceof Error) {
         if (error.message.includes('cancelled')) {
@@ -600,9 +632,9 @@ const marcarEntradaNFC = async () => {
           errorMessage += error.message;
         }
       }
-      
+
       Alert.alert('Error', errorMessage);
-      await NfcManager.cancelTechnologyRequest().catch(() => {});
+      await NfcManager.cancelTechnologyRequest().catch(() => { });
       setIsReadingNfc(false);
       setTipoMarcacion(null);
     }
@@ -612,13 +644,13 @@ const marcarEntradaNFC = async () => {
     if (!laborSeleccionada) return [];
     const clave = obtenerClaveLabor(laborSeleccionada);
     const registros = registrosPorLabor[clave]?.filter(r => r.entrada) || [];
-    
+
     if (busquedaPersona.trim()) {
-      return registros.filter(registro => 
+      return registros.filter(registro =>
         registro.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
       );
     }
-    
+
     return registros;
   };
 
@@ -626,13 +658,13 @@ const marcarEntradaNFC = async () => {
     if (!laborSeleccionada) return [];
     const clave = obtenerClaveLabor(laborSeleccionada);
     const registros = registrosPorLabor[clave]?.filter(r => r.salida) || [];
-    
+
     if (busquedaPersona.trim()) {
-      return registros.filter(registro => 
+      return registros.filter(registro =>
         registro.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
       );
     }
-    
+
     return registros;
   };
 
@@ -753,11 +785,11 @@ const marcarEntradaNFC = async () => {
             </TouchableOpacity>
           </View>
 
-<View style={styles.fechaSelector}>
-  <Text style={styles.fechaLabel}>
-    Fecha: {formatFecha(fechaSeleccionada)}
-  </Text>
-</View>
+          <View style={styles.fechaSelector}>
+            <Text style={styles.fechaLabel}>
+              Fecha: {formatFecha(fechaSeleccionada)}
+            </Text>
+          </View>
           {/* Buscador de personas */}
           <View style={styles.buscadorPersonaContainer}>
             <TextInput
