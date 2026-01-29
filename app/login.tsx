@@ -102,7 +102,7 @@ export default function LoginScreen() {
         />
 
         {/* Título */}
-        <Text style={styles.title}>Iniciar Sesión test</Text>
+        <Text style={styles.title}>Iniciar Sesión</Text>
 
         {/* Campo Usuario */}
         <View style={styles.inputContainer}>
