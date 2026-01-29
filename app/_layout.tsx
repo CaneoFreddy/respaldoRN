@@ -33,10 +33,11 @@ export default function RootLayout() {
           console.log('✅ La app está actualizada');
           Alert.alert('Updates', 'App ya está actualizada');
         }
-      } catch (error) {
+      } catch (error: any) {
         // Si hay error en la actualización, la app continúa normalmente
         console.error('❌ Error al verificar actualizaciones:', error);
-        Alert.alert('Error Updates', JSON.stringify(error));
+        const errorMsg = error?.message || error?.code || 'Error desconocido';
+        Alert.alert('Info Updates', `No se pudieron verificar updates en este momento.\n\nError: ${errorMsg}\n\nLa app funcionará normalmente.`);
       }
     };
 
