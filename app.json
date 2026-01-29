@@ -27,11 +27,15 @@
         "NFCReaderUsageDescription": "Esta aplicación necesita acceso a NFC para leer las pulseras del personal.",
         "com.apple.developer.nfc.readersession.formats": [
           "NDEF",
+          "TAG",
+          "NDEF",
           "TAG"
         ]
       },
       "entitlements": {
         "com.apple.developer.nfc.readersession.formats": [
+          "NDEF",
+          "TAG",
           "NDEF",
           "TAG"
         ]
@@ -100,6 +104,12 @@
       "eas": {
         "projectId": "acd4e76d-c461-4fdf-a0ae-08f442e1fa9b"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/acd4e76d-c461-4fdf-a0ae-08f442e1fa9b"
     }
   }
 }
