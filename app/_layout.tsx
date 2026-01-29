@@ -7,6 +7,9 @@ export default function RootLayout() {
   useEffect(() => {
     // Función para verificar actualizaciones OTA
     const checkForUpdates = async () => {
+      // TEMPORAL: Mostrar alert para debug
+      // Alert.alert('DEBUG', `__DEV__ = ${__DEV__}`);
+
       // Solo verificar en producción (no en desarrollo)
       if (__DEV__) {
         return;
@@ -14,20 +17,25 @@ export default function RootLayout() {
 
       try {
         console.log('🔍 Verificando actualizaciones...');
+        // Alert.alert('Updates', 'Verificando actualizaciones...');
+
         const update = await Updates.checkForUpdateAsync();
-        
+
         if (update.isAvailable) {
           console.log('📥 Descargando actualización...');
+          // Alert.alert('Updates', '¡Update encontrado! Descargando...');
           await Updates.fetchUpdateAsync();
           console.log('✅ Actualización descargada, reiniciando app...');
           // Reinicia la app para aplicar la actualización
           await Updates.reloadAsync();
         } else {
           console.log('✅ La app está actualizada');
+          // Alert.alert('Updates', 'App ya está actualizada');
         }
       } catch (error) {
         // Si hay error en la actualización, la app continúa normalmente
         console.error('❌ Error al verificar actualizaciones:', error);
+        // Alert.alert('Error Updates', JSON.stringify(error));
       }
     };
 

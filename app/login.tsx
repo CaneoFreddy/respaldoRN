@@ -8,7 +8,7 @@ export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({ username: '', password: '' });
-  
+
   const { login, isLoading } = useAuth();
 
   // Validación de campos
@@ -33,7 +33,7 @@ export default function LoginScreen() {
   const handleLogin = async () => {
     // Resetear errores
     setErrors({ username: '', password: '' });
-    
+
     // Validar campos
     if (!validateFields()) {
       return;
@@ -41,7 +41,7 @@ export default function LoginScreen() {
 
     try {
       console.log('Iniciando login con:', { username, password });
-      
+
       // Llamar al método de login
       const result = await login(username, password);
       console.log('Resultado completo del login:', result);
@@ -50,7 +50,7 @@ export default function LoginScreen() {
         // Login exitoso
         const usuario = result.user;
         console.log('Usuario logueado:', usuario);
-        
+
         // Lógica de navegación igual que en Ionic/Angular
         if (usuario.admin_app) {
           console.log('Usuario tiene permisos de admin, navegando...');
@@ -74,7 +74,7 @@ export default function LoginScreen() {
           message: errorMessage,
           fullResult: result
         });
-        
+
         Alert.alert(
           'Error de autenticación',
           errorMessage,
@@ -102,8 +102,8 @@ export default function LoginScreen() {
         />
 
         {/* Título */}
-        <Text style={styles.title}>Iniciar Sesión</Text>
-        
+        <Text style={styles.title}>Iniciar Sesión test</Text>
+
         {/* Campo Usuario */}
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Usuario</Text>
