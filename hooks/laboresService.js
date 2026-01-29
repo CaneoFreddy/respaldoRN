@@ -3,7 +3,7 @@ class LaboresService {
   constructor() {
     //http://192.168.0.5:8088/rdt
     // this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
-    this.baseUrl = 'http://192.168.5.211:8088/rdt/labores';
+    this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
     this.laboresCache = null;
   }
 
