@@ -1,6 +1,7 @@
 // app/_layout.tsx
 import { Stack } from 'expo-router';
 import { useEffect } from 'react';
+import { Alert } from 'react-native';
 import * as Updates from 'expo-updates';
 
 export default function RootLayout() {
@@ -8,7 +9,7 @@ export default function RootLayout() {
     // Función para verificar actualizaciones OTA
     const checkForUpdates = async () => {
       // TEMPORAL: Mostrar alert para debug
-      // Alert.alert('DEBUG', `__DEV__ = ${__DEV__}`);
+      Alert.alert('DEBUG', `__DEV__ = ${__DEV__}`);
 
       // Solo verificar en producción (no en desarrollo)
       if (__DEV__) {
@@ -17,25 +18,25 @@ export default function RootLayout() {
 
       try {
         console.log('🔍 Verificando actualizaciones...');
-        // Alert.alert('Updates', 'Verificando actualizaciones...');
+        Alert.alert('Updates', 'Verificando actualizaciones...');
 
         const update = await Updates.checkForUpdateAsync();
 
         if (update.isAvailable) {
           console.log('📥 Descargando actualización...');
-          // Alert.alert('Updates', '¡Update encontrado! Descargando...');
+          Alert.alert('Updates', '¡Update encontrado! Descargando...');
           await Updates.fetchUpdateAsync();
           console.log('✅ Actualización descargada, reiniciando app...');
           // Reinicia la app para aplicar la actualización
           await Updates.reloadAsync();
         } else {
           console.log('✅ La app está actualizada');
-          // Alert.alert('Updates', 'App ya está actualizada');
+          Alert.alert('Updates', 'App ya está actualizada');
         }
       } catch (error) {
         // Si hay error en la actualización, la app continúa normalmente
         console.error('❌ Error al verificar actualizaciones:', error);
-        // Alert.alert('Error Updates', JSON.stringify(error));
+        Alert.alert('Error Updates', JSON.stringify(error));
       }
     };
 
