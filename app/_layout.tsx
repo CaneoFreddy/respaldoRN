@@ -50,7 +50,7 @@ export default function RootLayout() {
       <Stack.Screen name="login" />
       <Stack.Screen name="(admin)" />
       <Stack.Screen name="(operador)" />
-      <Stack.Screen name="(tabs)" />
+
     </Stack>
   );
 }

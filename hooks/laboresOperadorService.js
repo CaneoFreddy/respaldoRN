@@ -3,15 +3,16 @@ class LaboresOperadorService {
   constructor() {
     this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
     //local
-    //http://192.168.5.233:8088/rdt/labores
+    //http://192.168.5.233:80880/rdt/labores
   }
 
-  async getLaboresPorUsuario(id_usuario, id_sector = null) {
+  async getLaboresPorUsuario(id_usuario, id_sector = null, id_sector_rendimiento = null) {
     try {
       let url = `${this.baseUrl}/get_labores_usuario?id_usuario=${id_usuario}`;
       
-      // Si se proporciona id_sector, agregarlo como query parameter
-      if (id_sector) {
+      if (id_sector_rendimiento) {
+        url += `&id_sector_rendimiento=${encodeURIComponent(id_sector_rendimiento)}`;
+      } else if (id_sector) {
         url += `&id_sector=${encodeURIComponent(id_sector)}`;
       }
 

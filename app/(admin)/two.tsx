@@ -18,6 +18,7 @@ import LaboresService from "../../hooks/laboresService";
 import MarcacionesService from "../../hooks/marcacionService";
 import { useUsuarios } from "../../hooks/useUsuarios";
 import AuthService from "../../hooks/AuthService";
+import { useAuth } from "../../hooks/useAuth";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -59,6 +60,8 @@ export default function PersonasScreen() {
   const [loading, setLoading] = useState(false);
   // Estado para el id_usuario del usuario autenticado (para logs)
   const [idUsuarioAutenticado, setIdUsuarioAutenticado] = useState<number | null>(null);
+  const { user } = useAuth();
+  const isSupervisor = (user as any)?.rol === 'SUPERVISOR_ROLE';
 
   // Estados del modal de labor
   const [modalVisible, setModalVisible] = useState(false);
@@ -751,28 +754,32 @@ export default function PersonasScreen() {
               </>
             ) : (
               <>
-                <TouchableOpacity
-                  style={[
-                    styles.botonModificar,
-                    processing && styles.botonDisabled,
-                  ]}
-                  onPress={() =>
-                    !processing && iniciarEdicion(item, "entrada", index)
-                  }
-                  disabled={processing}
-                >
-                  <Text style={styles.textoBotonModificar}>Modificar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.botonEliminar,
-                    processing && styles.botonDisabled,
-                  ]}
-                  onPress={() => !processing && eliminarRegistro(item, index)}
-                  disabled={processing}
-                >
-                  <Text style={styles.textoBotonEliminar}>Eliminar</Text>
-                </TouchableOpacity>
+                {!isSupervisor && (
+                  <>
+                    <TouchableOpacity
+                      style={[
+                        styles.botonModificar,
+                        processing && styles.botonDisabled,
+                      ]}
+                      onPress={() =>
+                        !processing && iniciarEdicion(item, "entrada", index)
+                      }
+                      disabled={processing}
+                    >
+                      <Text style={styles.textoBotonModificar}>Modificar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.botonEliminar,
+                        processing && styles.botonDisabled,
+                      ]}
+                      onPress={() => !processing && eliminarRegistro(item, index)}
+                      disabled={processing}
+                    >
+                      <Text style={styles.textoBotonEliminar}>Eliminar</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
               </>
             )}
           </View>
@@ -843,28 +850,32 @@ export default function PersonasScreen() {
               </>
             ) : (
               <>
-                <TouchableOpacity
-                  style={[
-                    styles.botonModificar,
-                    processing && styles.botonDisabled,
-                  ]}
-                  onPress={() =>
-                    !processing && iniciarEdicion(item, "salida", index)
-                  }
-                  disabled={processing}
-                >
-                  <Text style={styles.textoBotonModificar}>Modificar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.botonEliminar,
-                    processing && styles.botonDisabled,
-                  ]}
-                  onPress={() => !processing && eliminarRegistro(item, index)}
-                  disabled={processing}
-                >
-                  <Text style={styles.textoBotonEliminar}>Eliminar</Text>
-                </TouchableOpacity>
+                {!isSupervisor && (
+                  <>
+                    <TouchableOpacity
+                      style={[
+                        styles.botonModificar,
+                        processing && styles.botonDisabled,
+                      ]}
+                      onPress={() =>
+                        !processing && iniciarEdicion(item, "salida", index)
+                      }
+                      disabled={processing}
+                    >
+                      <Text style={styles.textoBotonModificar}>Modificar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.botonEliminar,
+                        processing && styles.botonDisabled,
+                      ]}
+                      onPress={() => !processing && eliminarRegistro(item, index)}
+                      disabled={processing}
+                    >
+                      <Text style={styles.textoBotonEliminar}>Eliminar</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
               </>
             )}
           </View>
@@ -1216,13 +1227,15 @@ export default function PersonasScreen() {
               </View>
 
               {/* FAB flotante */}
-              <TouchableOpacity
-                style={styles.fab}
-                onPress={abrirModalFab}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.fabIcon}>+</Text>
-              </TouchableOpacity>
+              {!isSupervisor && (
+                <TouchableOpacity
+                  style={styles.fab}
+                  onPress={abrirModalFab}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.fabIcon}>+</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </Modal>
 

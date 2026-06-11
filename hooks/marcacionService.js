@@ -126,10 +126,24 @@ class MarcacionesService {
     }
   }
 
-  async getMarcacionesLaboresAdminWithDateFilter(fecha = null, id_usuario = null) {
+  async getMarcacionesLaboresAdminWithDateFilter(filters = {}, legacyUserId = null) {
     try {
       let url = `${this.baseUrl}/marcacion/get_marcaciones_admin_with_date_filter`;
       const params = [];
+
+      const normalizedFilters =
+        typeof filters === 'object' && filters !== null && !Array.isArray(filters)
+          ? filters
+          : { fecha: filters, id_usuario: legacyUserId };
+
+      const {
+        fecha = null,
+        id_usuario = null,
+        id_labor = null,
+        cod_cc = null,
+        id_sector = null,
+        id_sector_rendimiento = null
+      } = normalizedFilters;
       
       if (fecha) {
         params.push(`fecha=${encodeURIComponent(fecha)}`);
@@ -137,6 +151,20 @@ class MarcacionesService {
       
       if (id_usuario) {
         params.push(`id_usuario=${encodeURIComponent(id_usuario)}`);
+      }
+
+      if (id_labor) {
+        params.push(`id_labor=${encodeURIComponent(id_labor)}`);
+      }
+
+      if (cod_cc) {
+        params.push(`cod_cc=${encodeURIComponent(cod_cc)}`);
+      }
+
+      if (id_sector_rendimiento) {
+        params.push(`id_sector_rendimiento=${encodeURIComponent(id_sector_rendimiento)}`);
+      } else if (id_sector) {
+        params.push(`id_sector=${encodeURIComponent(id_sector)}`);
       }
       
       if (params.length > 0) {

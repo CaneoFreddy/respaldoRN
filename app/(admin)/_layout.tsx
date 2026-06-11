@@ -7,26 +7,21 @@ import { useAuth } from '@/hooks/useAuth';
 import { router } from 'expo-router';
 
 export default function AdminLayout() {
-  const { logout } = useAuth();
+  const { logout, user, isLoading } = useAuth();
+  const [isReady, setIsReady] = React.useState(false);
 
-  const handleLogout = () => {
-    Alert.alert(
-      'Cerrar sesión',
-      '¿Estás seguro de que deseas cerrar sesión?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Sí, cerrar sesión',
-          style: 'destructive',
-          onPress: async () => {
-            await logout();
-            router.replace('/login');
-          },
-        },
-      ],
-      { cancelable: false }
-    );
-  };
+  // Efecto para manejar el estado de carga inicial
+  React.useEffect(() => {
+    if (!isLoading) {
+      setIsReady(true);
+    }
+  }, [isLoading]);
+
+  if (!isReady && !user) {
+    return null; // O un ActivityIndicator si prefieres
+  }
+
+  const isSupervisor = (user as any)?.rol === 'SUPERVISOR_ROLE';
 
   return (
     <Tabs
@@ -56,7 +51,24 @@ export default function AdminLayout() {
           title: 'Salir',
           tabBarIcon: ({ color }) => <TabBarIcon name="sign-out" color={color} />,
           tabBarButton: ({ children, style }) => (
-            <TouchableOpacity style={style} onPress={handleLogout}>
+            <TouchableOpacity style={style} onPress={() => {
+              Alert.alert(
+                'Cerrar sesión',
+                '¿Estás seguro de que deseas cerrar sesión?',
+                [
+                  { text: 'Cancelar', style: 'cancel' },
+                  {
+                    text: 'Sí, cerrar sesión',
+                    style: 'destructive',
+                    onPress: async () => {
+                      await logout();
+                      router.replace('/login');
+                    },
+                  },
+                ],
+                { cancelable: false }
+              );
+            }}>
               {children}
             </TouchableOpacity>
           ),
