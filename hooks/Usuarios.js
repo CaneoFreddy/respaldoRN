@@ -1,17 +1,21 @@
 // services/UsuariosService.js
+import AuthService from './AuthService';
+
 class UsuariosService {
   constructor() {
-    this.baseUrl = 'http://186.103.213.115:50940/rdt';
+    this.baseUrl = 'http://192.168.5.255:8088/rdt';
   }
 
   async getPersonal() {
     try {
       const url = `${this.baseUrl}/zona/get_personal_con_zonas_asignadas`;
+      const token = await AuthService.getToken();
 ///zona/get_personal_con_zonas_asignadas_activo_labores
       const response = await fetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          'x-token': token || '',
         }
       });
 

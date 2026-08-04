@@ -1,5 +1,5 @@
 // hooks/useAuth.js
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import AuthService from '../hooks/AuthService'; // Corregir la ruta - debería ser services, no hooks
 
 export const useAuth = () => {
@@ -9,11 +9,7 @@ export const useAuth = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // Verificar si ya está autenticado al cargar el hook
-  useEffect(() => {
-    checkAuthStatus();
-  }, []);
-
-  const checkAuthStatus = async () => {
+  const checkAuthStatus = useCallback(async () => {
     try {
       setIsLoading(true);
       const storedToken = await AuthService.getToken();
@@ -30,12 +26,16 @@ export const useAuth = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
-  const login = async (username, password) => {
+  useEffect(() => {
+    checkAuthStatus();
+  }, [checkAuthStatus]);
+
+  const login = useCallback(async (username, password, remember = false) => {
     try {
       setIsLoading(true);
-      const result = await AuthService.login(username, password);
+      const result = await AuthService.login(username, password, remember);
       
       console.log('Resultado del AuthService:', result);
       
@@ -78,9 +78,9 @@ export const useAuth = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       setIsLoading(true);
       const success = await AuthService.logout();
@@ -98,7 +98,7 @@ export const useAuth = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   return {
     // Estados

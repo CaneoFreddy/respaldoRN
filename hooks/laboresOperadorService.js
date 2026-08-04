@@ -1,13 +1,16 @@
 // services/LaboresService.js
+import AuthService from './AuthService';
+
 class LaboresOperadorService {
   constructor() {
-    this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
+    this.baseUrl = 'http://192.168.5.255:8088/rdt/labores';
     //local
     //http://192.168.5.233:80880/rdt/labores
   }
 
   async getLaboresPorUsuario(id_usuario, id_sector = null, id_sector_rendimiento = null) {
     try {
+      const token = await AuthService.getToken();
       let url = `${this.baseUrl}/get_labores_usuario?id_usuario=${id_usuario}`;
       
       if (id_sector_rendimiento) {
@@ -20,6 +23,7 @@ class LaboresOperadorService {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          'x-token': token || '',
         }
       });
 

@@ -61,8 +61,12 @@ export default function AdminLayout() {
                     text: 'Sí, cerrar sesión',
                     style: 'destructive',
                     onPress: async () => {
-                      await logout();
-                      router.replace('/login');
+                      const success = await logout();
+                      if (success) {
+                        router.replace('/login');
+                      } else {
+                        Alert.alert('Error', 'No fue posible cerrar la sesiÃ³n. Intenta nuevamente.');
+                      }
                     },
                   },
                 ],

@@ -48,6 +48,15 @@ interface RegistroItem {
   laborNombre?: string;
 }
 
+interface TarjetaTrabajador {
+  person_id: number;
+  nombre: string;
+  entrada: string | null;
+  salida: string | null;
+  enDescanso: boolean;
+  ultimaActividad: string;
+}
+
 /** Fecha civil local en YYYY-MM-DD (evita desfases por UTC de toISOString). */
 function formatLocalDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -70,7 +79,6 @@ const LaboresScreen = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [laborSeleccionada, setLaborSeleccionada] = useState<Labor | null>(null);
   const [registrosFlat, setRegistrosFlat] = useState<RegistroItem[]>([]); // Lista plana — sin mapas de claves
-  const [activeTab, setActiveTab] = useState<'entradas' | 'salidas'>('entradas');
 
   // Estados para Escaneo Continuo
   const [scannedPeople, setScannedPeople] = useState<any[]>([]);
@@ -258,8 +266,10 @@ const LaboresScreen = () => {
       const result = await MarcacionesService.getMarcacionesLaboresAdminWithDateFilter({
         fecha: fechaFiltrada,
         id_usuario: usuarioConsulta,
-        id_labor: laborActual?.id_labor || null,
-        cod_cc: laborActual?.cod_cc || null,
+        // Se cargan todas las marcaciones del día del operador para calcular el
+        // descanso con la misma secuencia completa que usa el Dashboard Personal.
+        id_labor: null,
+        cod_cc: null,
         id_sector: sectorContexto,
         id_sector_rendimiento: sectorRendimientoContexto,
       } as any);
@@ -613,84 +623,93 @@ const LaboresScreen = () => {
 
 
 
-  const getTodosLosEventos = (): any[] => {
-    if (!laborSeleccionada) return [];
-    
-    let registros = registrosFlat.filter(r => {
-      const laborOk =
-        (r as any).laborNombre === laborSeleccionada.labor &&
-        (r as any).cod_cc === laborSeleccionada.cod_cc;
-      return laborOk;
-    });
-
-    if (busquedaPersona.trim()) {
-      registros = registros.filter(r =>
-        r.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
-      );
-    }
-
-    // Ordenar para que aparezcan primero las personas con actividad reciente
-    registros.sort((a, b) => {
-      const horaA = a.salida || a.entrada || '';
-      const horaB = b.salida || b.entrada || '';
-      return horaB.localeCompare(horaA);
-    });
-
-    return registros;
+  const obtenerNombreCorto = (nombre: string): string => {
+    const partes = nombre.trim().split(/\s+/).filter(Boolean);
+    return partes.slice(0, 2).join(' ') || 'Sin nombre';
   };
 
-  const renderRegistroMixto = ({ item, index }: { item: any, index: number }) => {
-    return (
-      <View style={[styles.registroCard, { flexDirection: 'column', paddingVertical: 18, paddingHorizontal: 16 }]}>
-        <Text style={[styles.nombreTrabajador, { fontSize: 18, marginBottom: 8 }]}>{item.nombre}</Text>
-        <View style={[styles.horarioRow, { marginTop: 4, justifyContent: 'flex-start', gap: 30 }]}>
-          {/* Entrada */}
-          <View style={styles.horarioInfo}>
-            <Text style={[styles.horarioLabel, { color: '#2e7d32', fontWeight: 'bold', fontSize: 15 }]}>Entrada:</Text>
-            <Text style={[styles.horarioTexto, { color: '#2e7d32', fontSize: 18 }]}>{item.entrada || '--:--'}</Text>
-          </View>
-          
-          {/* Salida */}
-          <View style={styles.horarioInfo}>
-            <Text style={[styles.horarioLabel, { color: '#c62828', fontWeight: 'bold', fontSize: 15 }]}>Salida:</Text>
-            <Text style={[styles.horarioTexto, { color: '#c62828', fontSize: 18 }]}>{item.salida || '--:--'}</Text>
-          </View>
-        </View>
-      </View>
-    );
-  };
-
-  // getEntradas / getSalidas filtra sobre la lista plana (sin key lookup)
-  const getEntradas = (): RegistroItem[] => {
+  const obtenerTarjetasTrabajadores = (): TarjetaTrabajador[] => {
     if (!laborSeleccionada) return [];
-    let registros = registrosFlat.filter(r => {
-      const laborOk =
-        (r as any).laborNombre === laborSeleccionada.labor &&
-        (r as any).cod_cc === laborSeleccionada.cod_cc;
-      return r.entrada && laborOk;
-    });
-    if (busquedaPersona.trim()) {
-      registros = registros.filter(r =>
-        r.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
-      );
-    }
-    return registros.sort((a, b) => (b.entrada || '').localeCompare(a.entrada || ''));
-  };
 
-  const getSalidas = (): RegistroItem[] => {
-    if (!laborSeleccionada) return [];
-    let registros = registrosFlat.filter(r => {
-      const laborOk =
-        (r as any).laborNombre === laborSeleccionada.labor &&
-        (r as any).cod_cc === laborSeleccionada.cod_cc;
-      return r.salida && laborOk;
-    });
-    if (busquedaPersona.trim()) {
-      registros = registros.filter(r =>
-        r.nombre.toLowerCase().includes(busquedaPersona.toLowerCase())
-      );
+    type ResumenTrabajador = TarjetaTrabajador & {
+      cantidadEventos: number;
+      eventosDia: Array<{ hora: string; tipo: 'entrada' | 'salida' }>;
+      perteneceLabor: boolean;
+    };
+
+    const resumenes = new Map<number, ResumenTrabajador>();
+
+    for (const registro of registrosFlat) {
+      if (!registro.person_id) continue;
+
+      const perteneceLabor =
+        registro.laborNombre === laborSeleccionada.labor &&
+        registro.cod_cc === laborSeleccionada.cod_cc;
+      const horaEvento = registro.salida || registro.entrada || '';
+      let resumen = resumenes.get(registro.person_id);
+
+      if (!resumen) {
+        resumen = {
+          person_id: registro.person_id,
+          nombre: registro.nombre,
+          entrada: registro.entrada || null,
+          salida: registro.salida || null,
+          enDescanso: false,
+          ultimaActividad: horaEvento,
+          cantidadEventos: 0,
+          eventosDia: [],
+          perteneceLabor
+        };
+        resumenes.set(registro.person_id, resumen);
+      }
+
+      if (Number(registro.entra) === 1 && registro.entrada) {
+        resumen.cantidadEventos += 1;
+        resumen.eventosDia.push({ hora: registro.entrada, tipo: 'entrada' });
+      }
+      if (Number(registro.sale) === 1 && registro.salida) {
+        resumen.cantidadEventos += 1;
+        resumen.eventosDia.push({ hora: registro.salida, tipo: 'salida' });
+      }
+      resumen.perteneceLabor = resumen.perteneceLabor || perteneceLabor;
+      if (!resumen.nombre && registro.nombre) resumen.nombre = registro.nombre;
+      if (registro.entrada && (!resumen.entrada || registro.entrada < resumen.entrada)) {
+        resumen.entrada = registro.entrada;
+      }
+      if (registro.salida && (!resumen.salida || registro.salida > resumen.salida)) {
+        resumen.salida = registro.salida;
+      }
+      if (horaEvento >= resumen.ultimaActividad) {
+        resumen.ultimaActividad = horaEvento;
+      }
     }
-    return registros.sort((a, b) => (b.salida || '').localeCompare(a.salida || ''));
+
+    return Array.from(resumenes.values())
+      .filter((resumen) => {
+        const coincideBusqueda = !busquedaPersona.trim() ||
+          resumen.nombre.toLowerCase().includes(busquedaPersona.trim().toLowerCase());
+        return resumen.perteneceLabor && coincideBusqueda;
+      })
+      .map((resumen) => {
+        const eventosOrdenados = [...resumen.eventosDia].sort((a, b) => a.hora.localeCompare(b.hora));
+        const indicePrimeraSalida = eventosOrdenados.findIndex((evento) => evento.tipo === 'salida');
+        const entradaLuegoDeSalida = indicePrimeraSalida >= 0
+          ? eventosOrdenados.slice(indicePrimeraSalida + 1).find((evento) => evento.tipo === 'entrada')
+          : undefined;
+        const primeraSalida = indicePrimeraSalida >= 0 ? eventosOrdenados[indicePrimeraSalida] : undefined;
+        const tieneDescanso = resumen.cantidadEventos >= 4 &&
+          Boolean(primeraSalida && entradaLuegoDeSalida && entradaLuegoDeSalida.hora > primeraSalida.hora);
+
+        return {
+          person_id: resumen.person_id,
+          nombre: obtenerNombreCorto(resumen.nombre),
+          entrada: resumen.entrada,
+          salida: resumen.salida,
+          enDescanso: tieneDescanso,
+          ultimaActividad: resumen.ultimaActividad
+        };
+      })
+      .sort((a, b) => b.ultimaActividad.localeCompare(a.ultimaActividad));
   };
 
   const renderLaborCard = ({ item }: { item: Labor }) => {
@@ -712,25 +731,25 @@ const LaboresScreen = () => {
     );
   };
 
-  const renderRegistroEntrada = ({ item, index }: { item: RegistroItem, index: number }) => (
+  const renderTarjetaTrabajador = ({ item }: { item: TarjetaTrabajador }) => (
     <View style={styles.registroCard}>
-      <Text style={styles.nombreTrabajador}>{item.nombre}</Text>
-      <View style={styles.horarioRow}>
-        <View style={styles.horarioInfo}>
-          <Text style={styles.horarioLabel}>Entrada:</Text>
-          <Text style={styles.horarioTexto}>{item.entrada}</Text>
-        </View>
+      <View style={styles.trabajadorCardHeader}>
+        <Text style={styles.nombreTrabajador}>{item.nombre}</Text>
+        {item.enDescanso && (
+          <View style={styles.descansoBadge}>
+            <Text style={styles.descansoIcon}>☕</Text>
+            <Text style={styles.descansoText}>Descanso</Text>
+          </View>
+        )}
       </View>
-    </View>
-  );
-
-  const renderRegistroSalida = ({ item, index }: { item: RegistroItem, index: number }) => (
-    <View style={styles.registroCard}>
-      <Text style={styles.nombreTrabajador}>{item.nombre}</Text>
       <View style={styles.horarioRow}>
         <View style={styles.horarioInfo}>
-          <Text style={styles.horarioLabel}>Salida:</Text>
-          <Text style={styles.horarioTexto}>{item.salida}</Text>
+          <Text style={[styles.horarioLabel, styles.entradaLabel]}>Entrada:</Text>
+          <Text style={[styles.horarioTexto, styles.entradaTexto]}>{item.entrada || '--:--'}</Text>
+        </View>
+        <View style={styles.horarioInfo}>
+          <Text style={[styles.horarioLabel, styles.salidaLabel]}>Salida:</Text>
+          <Text style={[styles.horarioTexto, styles.salidaTexto]}>{item.salida || '--:--'}</Text>
         </View>
       </View>
     </View>
@@ -773,7 +792,7 @@ const LaboresScreen = () => {
             <FlatList
               data={laboresFiltradas}
               renderItem={renderLaborCard}
-              keyExtractor={(item: Labor) => `${item.id_labor}-${item.cod_cc}` || Math.random().toString()}
+              keyExtractor={(item: Labor) => `${item.id_labor}-${item.cod_cc}`}
               contentContainerStyle={styles.listContainer}
               showsVerticalScrollIndicator={false}
               ListEmptyComponent={
@@ -945,104 +964,18 @@ const LaboresScreen = () => {
           </Modal>
 
           <View style={styles.tabContainer}>
-            {/* Botones de Entradas y Salidas comentados según solicitud 
-            <View style={styles.tabHeaders}>
-              <TouchableOpacity
-                style={[
-                  styles.tabHeader,
-                  activeTab === 'entradas' && styles.tabHeaderActive,
-                ]}
-                onPress={() => setActiveTab('entradas')}
-              >
-                <Text
-                  style={[
-                    styles.tabHeaderText,
-                    activeTab === 'entradas' && styles.tabHeaderTextActive,
-                  ]}
-                >
-                  Entradas ({getEntradas().length})
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.tabHeader,
-                  activeTab === 'salidas' && styles.tabHeaderSalida,
-                ]}
-                onPress={() => setActiveTab('salidas')}
-              >
-                <Text
-                  style={[
-                    styles.tabHeaderText,
-                    activeTab === 'salidas' && styles.tabHeaderTextActive,
-                  ]}
-                >
-                  Salidas ({getSalidas().length})
-                </Text>
-              </TouchableOpacity>
-            </View>
-            */}
-
-            <View style={styles.tabHeaders}>
-              <TouchableOpacity
-                style={[
-                  styles.tabHeader,
-                  activeTab === 'entradas' && styles.tabHeaderActive,
-                ]}
-                onPress={() => setActiveTab('entradas')}
-              >
-                <Text
-                  style={[
-                    styles.tabHeaderText,
-                    activeTab === 'entradas' && styles.tabHeaderTextActive,
-                  ]}
-                >
-                  Entradas ({getEntradas().length})
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.tabHeader,
-                  activeTab === 'salidas' && styles.tabHeaderSalida,
-                ]}
-                onPress={() => setActiveTab('salidas')}
-              >
-                <Text
-                  style={[
-                    styles.tabHeaderText,
-                    activeTab === 'salidas' && styles.tabHeaderTextActive,
-                  ]}
-                >
-                  Salidas ({getSalidas().length})
-                </Text>
-              </TouchableOpacity>
-            </View>
-
             <View style={styles.tabContent}>
-              {activeTab === 'entradas' ? (
-                <FlatList
-                  data={getEntradas()}
-                  keyExtractor={(item, index) => `entrada-${item.id_marcacion_labores || item.person_id}-${index}`}
-                  renderItem={renderRegistroEntrada}
-                  ListEmptyComponent={
-                    <Text style={styles.emptyTabText}>
-                      No hay entradas registradas
-                    </Text>
-                  }
-                  showsVerticalScrollIndicator={false}
-                />
-              ) : (
-                <FlatList
-                  data={getSalidas()}
-                  keyExtractor={(item, index) => `salida-${item.id_marcacion_labores || item.person_id}-${index}`}
-                  renderItem={renderRegistroSalida}
-                  ListEmptyComponent={
-                    <Text style={styles.emptyTabText}>
-                      No hay salidas registradas
-                    </Text>
-                  }
-                  showsVerticalScrollIndicator={false}
-                />
-              )}
+              <FlatList
+                data={obtenerTarjetasTrabajadores()}
+                keyExtractor={(item) => `trabajador-${item.person_id}`}
+                renderItem={renderTarjetaTrabajador}
+                ListEmptyComponent={
+                  <Text style={styles.emptyTabText}>
+                    No hay trabajadores con marcaciones para esta labor
+                  </Text>
+                }
+                showsVerticalScrollIndicator={false}
+              />
             </View>
           </View>
         </View>
@@ -1286,44 +1219,9 @@ const styles = StyleSheet.create({
     flex: 1,
     margin: 15,
   },
-  tabHeaders: {
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-  },
-  tabHeader: {
-    flex: 1,
-    paddingVertical: 15,
-    alignItems: 'center',
-    backgroundColor: 'transparent',
-  },
-  tabHeaderActive: {
-    backgroundColor: '#1b5e20',
-    borderTopLeftRadius: 8,
-    borderBottomLeftRadius: 8,
-  },
-  tabHeaderSalida: {
-    backgroundColor: '#d32f2f',
-    borderTopRightRadius: 8,
-    borderBottomRightRadius: 8,
-  },
-  tabHeaderText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#666',
-  },
-  tabHeaderTextActive: {
-    color: '#fff',
-  },
   tabContent: {
     flex: 1,
     backgroundColor: '#fff',
-    marginTop: 10,
     borderRadius: 8,
     elevation: 2,
     shadowColor: '#000',
@@ -1416,7 +1314,32 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     color: '#333',
-    marginBottom: 8,
+    flex: 1,
+    marginRight: 8,
+  },
+  trabajadorCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  descansoBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff3e0',
+    borderColor: '#ef6c00',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  descansoIcon: {
+    fontSize: 14,
+    marginRight: 4,
+  },
+  descansoText: {
+    color: '#b45309',
+    fontSize: 12,
+    fontWeight: '700',
   },
   horarioRow: {
     flexDirection: 'row',
@@ -1436,6 +1359,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#1b5e20',
+  },
+  entradaLabel: {
+    color: '#2e7d32',
+    fontWeight: '700',
+  },
+  entradaTexto: {
+    color: '#2e7d32',
+  },
+  salidaLabel: {
+    color: '#c62828',
+    fontWeight: '700',
+  },
+  salidaTexto: {
+    color: '#c62828',
   },
   emptyTabText: {
     textAlign: 'center',

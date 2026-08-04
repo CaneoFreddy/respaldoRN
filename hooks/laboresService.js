@@ -1,9 +1,11 @@
 // services/LaboresService.js
+import AuthService from './AuthService';
+
 class LaboresService {
   constructor() {
     //http://192.168.0.5:8088/rdt
     // this.baseUrl = 'http://192.168.5.233:808800/rdt/labores';
-    this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
+    this.baseUrl = 'http://192.168.5.255:8088/rdt/labores';
     this.laboresCache = null;
   }
 
@@ -18,11 +20,13 @@ class LaboresService {
       }
 
       const url = `${this.baseUrl}/get_labores_admin`;
+      const token = await AuthService.getToken();
 
       const response = await fetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          'x-token': token || '',
         }
       });
 

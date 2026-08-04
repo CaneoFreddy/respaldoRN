@@ -1,15 +1,42 @@
 // app/login.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Image } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../hooks/useAuth';
+import AuthService from '../hooks/AuthService';
 
 export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
   const [errors, setErrors] = useState({ username: '', password: '' });
 
   const { login, isLoading } = useAuth();
+
+  useEffect(() => {
+    let isActive = true;
+
+    const restoreRememberedSession = async () => {
+      if (!await AuthService.shouldRememberLogin()) return;
+
+      const [token, usuario] = await Promise.all([
+        AuthService.getToken(),
+        AuthService.getUserData()
+      ]);
+      if (!isActive || !token || !usuario) return;
+
+      if (usuario.admin_app) {
+        router.replace('/(admin)/uno');
+      } else if (usuario.operador_app) {
+        router.replace('/(operador)/tres');
+      } else {
+        await AuthService.logout();
+      }
+    };
+
+    restoreRememberedSession();
+    return () => { isActive = false; };
+  }, []);
 
   // Validación de campos
   const validateFields = () => {
@@ -43,7 +70,7 @@ export default function LoginScreen() {
       console.log('Iniciando login con:', { username, password });
 
       // Llamar al método de login
-      const result = await login(username, password);
+      const result = await login(username, password, remember);
       console.log('Resultado completo del login:', result);
 
       if (result.success && result.status === 200) {
@@ -137,6 +164,18 @@ export default function LoginScreen() {
 
         {/* Botón de Login */}
         <TouchableOpacity
+          style={styles.rememberRow}
+          onPress={() => setRemember((current) => !current)}
+          disabled={isLoading}
+          activeOpacity={0.75}
+        >
+          <View style={[styles.checkbox, remember ? styles.checkboxChecked : null]}>
+            {remember ? <Text style={styles.checkmark}>✓</Text> : null}
+          </View>
+          <Text style={styles.rememberText}>Recordarme en este dispositivo</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           style={[styles.button, isLoading ? styles.buttonDisabled : null]}
           onPress={handleLogin}
           disabled={isLoading}
@@ -226,6 +265,38 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 6,
     elevation: 5,
+  },
+  rememberRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: -4,
+    marginBottom: 8,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderWidth: 1.5,
+    borderColor: '#1b5e20',
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    backgroundColor: '#fff',
+  },
+  checkboxChecked: {
+    backgroundColor: '#1b5e20',
+  },
+  checkmark: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+    lineHeight: 18,
+  },
+  rememberText: {
+    color: '#36513b',
+    fontSize: 14,
+    fontWeight: '600',
   },
   buttonDisabled: {
     backgroundColor: '#9e9e9e',

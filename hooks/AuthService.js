@@ -2,11 +2,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // const API_BASE_URL = 'http://192.168.5.233:808800/rdt'; // Base URL sin /sign_in
-const API_BASE_URL = 'http://186.103.213.115:50940/rdt';
+const API_BASE_URL = 'http://192.168.5.255:8088/rdt';
 class AuthService {
+  session = null;
   
   // Método para hacer login (equivalente a tu servicio de Angular)
-  async login(username, password) {
+  async login(username, password, remember = false) {
     try {
       const response = await fetch(`${API_BASE_URL}/sign_in`, {
         method: 'POST',
@@ -27,7 +28,7 @@ class AuthService {
       // El backend devuelve {usuario: {...}, token: '...'} cuando es exitoso
       if (response.ok && data.usuario && data.token) {
         // Guardar usuario igual que en Angular: data.usuario
-        await this.saveUserData(data.token, data.usuario);
+        await this.saveUserData(data.token, data.usuario, remember);
         
         return {
           success: true,
@@ -56,13 +57,19 @@ class AuthService {
   }
 
   // Guardar datos del usuario (equivalente a localStorage en Angular)
-  async saveUserData(token, usuario) {
+  async saveUserData(token, usuario, remember) {
     try {
-      await AsyncStorage.multiSet([
-        ['userToken', token],
-        ['usuario', JSON.stringify(usuario)] // Cambiar clave para coincidir con Angular
-      ]);
-      console.log('Usuario guardado en AsyncStorage:', usuario);
+      this.session = { token, usuario };
+
+      if (remember) {
+        await AsyncStorage.multiSet([
+          ['userToken', token],
+          ['usuario', JSON.stringify(usuario)],
+          ['rememberLogin', 'true']
+        ]);
+      } else {
+        await AsyncStorage.multiRemove(['userToken', 'usuario', 'rememberLogin']);
+      }
     } catch (error) {
       console.error('Error guardando datos:', error);
     }
@@ -71,7 +78,7 @@ class AuthService {
   // Obtener token guardado
   async getToken() {
     try {
-      return await AsyncStorage.getItem('userToken');
+      return this.session?.token || await AsyncStorage.getItem('userToken');
     } catch (error) {
       console.error('Error obteniendo token:', error);
       return null;
@@ -81,6 +88,7 @@ class AuthService {
   // Obtener datos del usuario - cambiar clave para coincidir con Angular
   async getUserData() {
     try {
+      if (this.session?.usuario) return this.session.usuario;
       const userData = await AsyncStorage.getItem('usuario');
       return userData ? JSON.parse(userData) : null;
     } catch (error) {
@@ -92,7 +100,8 @@ class AuthService {
   // Cerrar sesión
   async logout() {
     try {
-      await AsyncStorage.multiRemove(['userToken', 'usuario']);
+      this.session = null;
+      await AsyncStorage.multiRemove(['userToken', 'usuario', 'rememberLogin']);
       return true;
     } catch (error) {
       console.error('Error cerrando sesión:', error);
@@ -105,6 +114,15 @@ class AuthService {
     const token = await this.getToken();
     const user = await this.getUserData();
     return !!(token && user);
+  }
+
+  async shouldRememberLogin() {
+    try {
+      return (await AsyncStorage.getItem('rememberLogin')) === 'true';
+    } catch (error) {
+      console.error('Error leyendo preferencia de sesiÃ³n:', error);
+      return false;
+    }
   }
 }
 
