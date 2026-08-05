@@ -21,6 +21,7 @@ import LaboresOperadorService from '../../hooks/laboresOperadorService';
 import MarcacionesService from '../../hooks/marcacionService';
 import AuthService from '../../hooks/AuthService';
 import UsuariosService from '../../hooks/Usuarios';
+import SeccionesMovilService from '../../hooks/seccionesMovilService';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -34,6 +35,7 @@ interface Labor {
   id_sector?: number | null;
   id_sector_rendimiento?: number | null;
 }
+interface SeccionMovil { id_seccion: number; nombre: string; labores: Array<{ id_labor: number }>; }
 
 interface RegistroItem {
   id_marcacion_labores?: number;
@@ -68,6 +70,8 @@ function formatLocalDateKey(d: Date): string {
 const LaboresScreen = () => {
   const [labores, setLabores] = useState<Labor[]>([]);
   const [laboresFiltradas, setLaboresFiltradas] = useState<Labor[]>([]);
+  const [seccionesMoviles, setSeccionesMoviles] = useState<SeccionMovil[]>([]);
+  const [seccionesExpandidas, setSeccionesExpandidas] = useState<number[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [userId, setUserId] = useState<number | null>(null);
@@ -151,6 +155,7 @@ const LaboresScreen = () => {
         }
         await cargarMapaCentrosCosto();
         await cargarPersonal();
+        SeccionesMovilService.get().then(setSeccionesMoviles).catch(() => setSeccionesMoviles([]));
         cargarLabores(userData.id_usuario, userData.id_sector || null, userData.id_sector_rendimiento || null);
       } else {
         Alert.alert('Error', 'No se encontró usuario autenticado');
@@ -628,6 +633,21 @@ const LaboresScreen = () => {
     return partes.slice(0, 2).join(' ') || 'Sin nombre';
   };
 
+  const laboresParaVista = (): Array<Labor & { seccion?: SeccionMovil; clave: string }> => {
+    const asignadas = new Set<number>();
+    const resultado: Array<Labor & { seccion?: SeccionMovil; clave: string }> = [];
+    seccionesMoviles.forEach((seccion) => {
+      const hijas = laboresFiltradas.filter((labor) => seccion.labores.some((item) => item.id_labor === labor.id_labor));
+      if (hijas.length) {
+        resultado.push({ ...hijas[0], labor: seccion.nombre, seccion, clave: `seccion-${seccion.id_seccion}` });
+        if (seccionesExpandidas.includes(seccion.id_seccion)) resultado.push(...hijas.map((labor) => ({ ...labor, clave: `labor-${labor.id_labor}-${labor.cod_cc}` })));
+        hijas.forEach((labor) => asignadas.add(labor.id_labor));
+      }
+    });
+    resultado.push(...laboresFiltradas.filter((labor) => !asignadas.has(labor.id_labor)).map((labor) => ({ ...labor, clave: `labor-${labor.id_labor}-${labor.cod_cc}` })));
+    return resultado;
+  };
+
   const obtenerTarjetasTrabajadores = (): TarjetaTrabajador[] => {
     if (!laborSeleccionada) return [];
 
@@ -712,7 +732,11 @@ const LaboresScreen = () => {
       .sort((a, b) => b.ultimaActividad.localeCompare(a.ultimaActividad));
   };
 
-  const renderLaborCard = ({ item }: { item: Labor }) => {
+  const renderLaborCard = ({ item }: { item: Labor & { seccion?: SeccionMovil } }) => {
+    if (item.seccion) {
+      const abierta = seccionesExpandidas.includes(item.seccion.id_seccion);
+      return <TouchableOpacity style={styles.seccionCard} onPress={() => setSeccionesExpandidas((actual) => abierta ? actual.filter((id) => id !== item.seccion!.id_seccion) : [...actual, item.seccion!.id_seccion])}><Text style={styles.seccionTitle}>{abierta ? '▾' : '▸'} {item.labor}</Text><Text style={styles.seccionSubtitle}>Toca para ver labores</Text></TouchableOpacity>;
+    }
     return (
       <TouchableOpacity
         style={styles.card}
@@ -790,9 +814,9 @@ const LaboresScreen = () => {
             </View>
 
             <FlatList
-              data={laboresFiltradas}
+              data={laboresParaVista()}
               renderItem={renderLaborCard}
-              keyExtractor={(item: Labor) => `${item.id_labor}-${item.cod_cc}`}
+              keyExtractor={(item: any) => item.clave}
               contentContainerStyle={styles.listContainer}
               showsVerticalScrollIndicator={false}
               ListEmptyComponent={
@@ -1317,6 +1341,9 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
   },
+  seccionCard: { backgroundColor: '#e8f5e9', borderRadius: 12, marginBottom: 10, padding: 16, borderWidth: 1, borderColor: '#007c53' },
+  seccionTitle: { fontSize: 18, fontWeight: 'bold', color: '#006241' },
+  seccionSubtitle: { color: '#507060', marginTop: 4 },
   trabajadorCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -3,7 +3,7 @@ import AuthService from './AuthService';
 
 class UsuariosService {
   constructor() {
-    this.baseUrl = 'http://192.168.5.255:8088/rdt';
+    this.baseUrl = 'http://186.103.213.115:50940/rdt';
   }
 
   async getPersonal() {

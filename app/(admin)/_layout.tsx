@@ -46,6 +46,13 @@ export default function AdminLayout() {
         }}
       />
       <Tabs.Screen
+        name="secciones"
+        options={{
+          title: 'Secciones',
+          tabBarIcon: ({ color }) => <TabBarIcon name="folder" color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="log-out"
         options={{
           title: 'Salir',

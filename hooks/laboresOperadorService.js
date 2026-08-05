@@ -3,7 +3,7 @@ import AuthService from './AuthService';
 
 class LaboresOperadorService {
   constructor() {
-    this.baseUrl = 'http://192.168.5.255:8088/rdt/labores';
+    this.baseUrl = 'http://186.103.213.115:50940/rdt/labores';
     //local
     //http://192.168.5.233:80880/rdt/labores
   }
