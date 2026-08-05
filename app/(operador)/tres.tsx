@@ -712,13 +712,12 @@ const LaboresScreen = () => {
       })
       .map((resumen) => {
         const eventosOrdenados = [...resumen.eventosDia].sort((a, b) => a.hora.localeCompare(b.hora));
-        const indicePrimeraSalida = eventosOrdenados.findIndex((evento) => evento.tipo === 'salida');
-        const entradaLuegoDeSalida = indicePrimeraSalida >= 0
-          ? eventosOrdenados.slice(indicePrimeraSalida + 1).find((evento) => evento.tipo === 'entrada')
-          : undefined;
-        const primeraSalida = indicePrimeraSalida >= 0 ? eventosOrdenados[indicePrimeraSalida] : undefined;
-        const tieneDescanso = resumen.cantidadEventos >= 4 &&
-          Boolean(primeraSalida && entradaLuegoDeSalida && entradaLuegoDeSalida.hora > primeraSalida.hora);
+        const ultimoEvento = eventosOrdenados[eventosOrdenados.length - 1];
+        const tieneDescanso =
+          fechaSeleccionada === formatLocalDateKey(new Date()) &&
+          resumen.cantidadEventos >= 4 &&
+          resumen.cantidadEventos % 2 === 0 &&
+          ultimoEvento?.tipo === 'salida';
 
         return {
           person_id: resumen.person_id,
